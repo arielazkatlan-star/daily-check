@@ -1,0 +1,1739 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ariel &amp; Itamar Daily Check</title>
+<style id="css">
+/* ============================================================
+   Daily Check — theme tokens
+   Light palette lives on bare :root. The dark palette is
+   redefined twice: once for the OS setting, once for an
+   explicit data-theme="dark" stamp.
+   ============================================================ */
+:root{
+  --g1:#dbe6ff;            /* background glow, left  */
+  --g2:#ffe6d2;            /* background glow, right */
+  --bg:#f3f5fb;
+  --bg2:#e7ecfa;
+  --card:#ffffff;
+  --field:#f7f9ff;         /* inputs, steppers, quiet panels */
+  --press:#fafbff;         /* row pressed state */
+  --track:#eef1f9;         /* progress bar track */
+  --ink:#1a2036;
+  --muted:#6b7392;
+  --line:#e4e8f4;
+  --box-bg:#ffffff;
+  --box-line:#ccd4e8;
+  --strike:#c3cbe0;
+  --brand-1:#ffffff;       /* logo tile gradient */
+  --brand-2:#eef2ff;
+  --fade-0:rgba(243,245,251,0);
+  --fade-1:rgba(238,241,250,.95);
+  --fade-2:#eef1fa;
+  --ring-track:rgba(125,140,180,.18);
+
+  --ariel:#2f7cf6;
+  --ariel-soft:#e6f0ff;
+  --itamar:#f0731a;
+  --itamar-soft:#fff0e3;
+  --parents:#6d5df6;
+  --parents-soft:#ece9ff;
+
+  --ok:#18a86b;
+  --ok-soft:#e2f7ee;
+  --warn:#e0342f;
+  --warn-soft:#fdeaea;
+  --part:#b57a12;
+  --part-soft:#fff5e0;
+  --none:#b8bfd4;
+  --none-soft:#f5f6fb;
+
+  --accent:var(--ariel);
+  --accent-soft:var(--ariel-soft);
+  --radius:18px;
+  --shadow:0 2px 4px rgba(23,32,64,.05), 0 12px 28px rgba(23,32,64,.07);
+}
+
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --g1:#1b2748; --g2:#3a2415;
+    --bg:#0f1320; --bg2:#131a2b; --card:#182033;
+    --field:#111a2b; --press:#1d2740; --track:#111a2b;
+    --ink:#eef1fb; --muted:#93a0c2; --line:#26314b;
+    --box-bg:#0f1524; --box-line:#39456a; --strike:#5a668a;
+    --brand-1:#1e2942; --brand-2:#161e30;
+    --fade-0:rgba(15,19,32,0); --fade-1:rgba(19,26,43,.95); --fade-2:#131a2b;
+    --ring-track:rgba(147,160,194,.22);
+    --ariel-soft:#1b2b47; --itamar-soft:#3a2515; --parents-soft:#241f4a;
+    --ok-soft:#12352a; --warn-soft:#3a1c1c;
+    --part:#e8b64a; --part-soft:#3a2d12; --none:#4d5878; --none-soft:#141c2e;
+    --shadow:0 2px 4px rgba(0,0,0,.3), 0 12px 28px rgba(0,0,0,.35);
+  }
+}
+
+:root[data-theme="dark"]{
+  --g1:#1b2748; --g2:#3a2415;
+  --bg:#0f1320; --bg2:#131a2b; --card:#182033;
+  --field:#111a2b; --press:#1d2740; --track:#111a2b;
+  --ink:#eef1fb; --muted:#93a0c2; --line:#26314b;
+  --box-bg:#0f1524; --box-line:#39456a; --strike:#5a668a;
+  --brand-1:#1e2942; --brand-2:#161e30;
+  --fade-0:rgba(15,19,32,0); --fade-1:rgba(19,26,43,.95); --fade-2:#131a2b;
+  --ring-track:rgba(147,160,194,.22);
+  --ariel-soft:#1b2b47; --itamar-soft:#3a2515; --parents-soft:#241f4a;
+  --ok-soft:#12352a; --warn-soft:#3a1c1c;
+  --part:#e8b64a; --part-soft:#3a2d12; --none:#4d5878; --none-soft:#141c2e;
+  --shadow:0 2px 4px rgba(0,0,0,.3), 0 12px 28px rgba(0,0,0,.35);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(900px 500px at 10% -10%, var(--g1) 0%, transparent 60%),
+    radial-gradient(800px 500px at 110% 0%, var(--g2) 0%, transparent 55%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  background-attachment:fixed;
+  background-color:var(--bg);
+  min-height:100dvh;
+}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:10px}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+
+.app{max-width:560px;margin:0 auto;padding:14px 14px 110px}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px 12px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-mark{
+  width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;
+  background:linear-gradient(145deg,var(--brand-1),var(--brand-2));box-shadow:var(--shadow)
+}
+h1{font-size:21px;margin:0;letter-spacing:-.3px}
+.sub{margin:2px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+.icon-btn{
+  width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink);font-size:17px;cursor:pointer;transition:transform .12s
+}
+.icon-btn:active{transform:scale(.93)}
+.tools{display:flex;gap:7px;flex:none}
+#langBtn{font-size:13px;font-weight:800}
+
+/* Hebrew has no capitals — the uppercase tracking only helps Latin text. */
+[dir="rtl"] .sec-head h3{text-transform:none;letter-spacing:0}
+[dir="rtl"] .report{text-align:start}
+
+.datebar{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px}
+.date-nav{
+  width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+  font-size:19px;line-height:1;color:var(--muted);cursor:pointer
+}
+.date-nav:disabled{opacity:.35;cursor:default}
+.date-label{
+  padding:8px 16px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+  font-weight:750;font-size:13.5px;cursor:pointer;color:var(--ink)
+}
+
+/* ---------- kid tabs ---------- */
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px}
+.tab{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:12px 8px;border-radius:15px;border:1px solid var(--line);background:var(--card);
+  font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:var(--muted);
+  transition:transform .12s
+}
+.tab:active{transform:scale(.97)}
+.tab .em{font-size:17px}
+.tab .mini{font-size:11.5px;opacity:.85;font-weight:700}
+.tab.on{color:#fff;border-color:transparent;background:var(--tabc);box-shadow:0 6px 16px rgba(23,32,64,.18)}
+
+/* ---------- hero ---------- */
+.hero{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:16px;display:flex;align-items:center;gap:16px;margin-bottom:14px
+}
+.ring{position:relative;width:76px;height:76px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .val{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.hero-txt h2{margin:0;font-size:17px}
+.hero-txt p{margin:3px 0 0;font-size:13px;color:var(--muted);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:11.5px;font-weight:750;padding:4px 9px;border-radius:999px;background:var(--field);color:var(--muted)}
+.chip.good{background:var(--ok-soft);color:var(--ok)}
+.chip.bad{background:var(--warn-soft);color:var(--warn)}
+
+/* ---------- task sections ---------- */
+.section{margin-bottom:14px}
+.sec-head{display:flex;align-items:center;gap:8px;margin:0 4px 8px}
+.sec-head h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.sec-head .count{margin-inline-start:auto;font-size:12px;font-weight:750;color:var(--muted);font-variant-numeric:tabular-nums}
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+
+.task{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--line);cursor:pointer;user-select:none}
+.task:first-child{border-top:none}
+.task:active{background:var(--press)}
+.box{
+  width:28px;height:28px;flex:none;border-radius:9px;border:2px solid var(--box-line);background:var(--box-bg);
+  display:grid;place-items:center;color:#fff;font-size:15px;font-weight:800;transition:background .16s,border-color .16s
+}
+.task.done .box{background:var(--accent);border-color:var(--accent)}
+.task.done .label{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--strike)}
+.t-icon{font-size:19px;width:24px;text-align:center;flex:none}
+.label{font-size:15px;font-weight:650;flex:1;min-width:0}
+.label small{display:block;font-weight:600;font-size:11.5px;color:var(--muted);margin-top:1px}
+.tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);flex:none}
+.tag.good{background:var(--ok-soft);color:var(--ok)}
+.tag.bad{background:var(--warn-soft);color:var(--warn)}
+.task input[type=time]{
+  font:inherit;font-size:13px;font-weight:750;border:1px solid var(--line);background:var(--field);
+  border-radius:10px;padding:6px 8px;color:var(--ink);flex:none
+}
+
+/* ---------- screen time ---------- */
+.screenrow{padding:14px;border-top:1px solid var(--line)}
+.screenrow:first-child{border-top:none}
+.screenrow .top{display:flex;align-items:center;gap:12px}
+.stepper{display:flex;align-items:center;gap:8px;margin-inline-start:auto;flex:none}
+.step{
+  width:32px;height:32px;border-radius:10px;border:1px solid var(--line);background:var(--field);
+  font:inherit;font-size:17px;font-weight:800;line-height:1;color:var(--ink);cursor:pointer
+}
+.step:active{transform:scale(.92)}
+.amount{min-width:64px;text-align:center;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:999px;background:var(--track);margin-top:11px;overflow:hidden}
+.bar span{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width .25s}
+.bar.over span{background:var(--warn)}
+
+/* ---------- parents view ---------- */
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+.pcard h3{margin:0 0 12px;font-size:15px}
+.gridwrap{overflow-x:auto}
+.grid{width:100%;border-collapse:collapse;font-size:12.5px}
+.grid th{font-weight:700;color:var(--muted);text-align:center;padding:4px 2px;font-size:11px}
+.grid td{text-align:center;padding:5px 2px}
+.grid td.name{text-align:start;font-weight:750;white-space:nowrap;padding-inline-end:8px}
+.dot{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:9px;background:var(--field);color:var(--muted);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.dot.full{background:var(--ok-soft);color:var(--ok)}
+.dot.part{background:var(--part-soft);color:var(--part)}
+.dot.none{background:var(--none-soft);color:var(--none)}
+.legend{display:flex;gap:12px;margin-top:10px;font-size:11.5px;color:var(--muted);font-weight:650;flex-wrap:wrap}
+.legend i{width:11px;height:11px;border-radius:4px;display:inline-block;margin-inline-end:4px;vertical-align:-1px}
+.statrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--field);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:22px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11.5px;color:var(--muted);font-weight:700}
+
+/* ---------- footer ---------- */
+.footer{
+  position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,var(--fade-0) 0%,var(--fade-1) 40%,var(--fade-2) 100%)
+}
+.footer .btn{max-width:532px;margin:0 auto;display:block}
+.btn{
+  font:inherit;font-weight:750;font-size:14px;padding:12px 16px;border-radius:14px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;width:100%;
+  transition:transform .12s
+}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:linear-gradient(135deg,var(--ariel),var(--parents));color:#fff;border-color:transparent;box-shadow:0 8px 22px rgba(47,124,246,.32)}
+.btn-wa{background:#25d366;color:#fff;border-color:transparent}
+.btn.big{padding:15px;font-size:15.5px}
+
+/* ---------- sheets ---------- */
+.sheet-wrap{position:fixed;inset:0;background:rgba(18,24,45,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;backdrop-filter:blur(3px)}
+/* A class selector beats the browser's [hidden]{display:none}, so say it here
+   too — otherwise a "hidden" sheet still covers the page and eats every tap. */
+.sheet-wrap[hidden]{display:none}
+.sheet{
+  background:var(--card);color:var(--ink);width:100%;max-width:560px;border-radius:22px 22px 0 0;
+  padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:88dvh;overflow:auto;animation:up .22s ease
+}
+@keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheet-head h2{margin:0;font-size:17px}
+.report{
+  background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--ink);
+  font-family:inherit;font-size:13px;line-height:1.55;white-space:pre-wrap;margin:0 0 12px;max-height:44dvh;overflow:auto
+}
+.sheet-actions{display:flex;gap:8px}
+.hint{font-size:11.5px;color:var(--muted);text-align:center;margin:10px 0 0;font-weight:600}
+.settings{display:flex;flex-direction:column;gap:14px;margin-bottom:14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12.5px;font-weight:750;color:var(--muted)}
+.field input{
+  font:inherit;font-size:15px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--field);color:var(--ink)
+}
+.field small{font-size:11px;color:var(--muted)}
+.group{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.group h4{margin:0;font-size:13px;font-weight:800;color:var(--ink)}
+
+/* warning / error banner */
+.banner{
+  background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);
+  border-radius:14px;padding:11px 13px;margin-bottom:12px;
+  font-size:12.5px;font-weight:700;line-height:1.45
+}
+.banner[hidden]{display:none}
+
+/* task editor */
+.trow{display:flex;align-items:center;gap:10px;padding:11px 13px;border-top:1px solid var(--line)}
+.trow:first-child{border-top:none}
+.mini-btn{
+  width:34px;height:34px;flex:none;border-radius:10px;border:1px solid var(--line);
+  background:var(--field);font-size:15px;cursor:pointer;line-height:1
+}
+.mini-btn:active{transform:scale(.92)}
+/* the add button stays put while the task list scrolls under it */
+.tasks-top{position:sticky;top:0;z-index:2;background:var(--card);padding-bottom:6px}
+.tasks-top .hint{margin:8px 0 0}
+#tasksBody .sec-head{margin-top:14px}
+#tasksBody .list{margin-bottom:6px}
+#addTask{margin-top:14px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.pick{
+  display:flex;align-items:center;gap:7px;padding:9px 12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--field);font-size:14px;font-weight:650;cursor:pointer
+}
+.pick input{accent-color:var(--accent);width:17px;height:17px;margin:0}
+.pick:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+
+/* who-are-you picker */
+.who{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
+.who-btn{
+  display:flex;align-items:center;gap:12px;width:100%;
+  padding:15px 16px;border-radius:16px;border:1px solid var(--line);background:var(--field);
+  font:inherit;font-weight:750;font-size:16px;color:var(--ink);cursor:pointer;text-align:start;
+  transition:transform .12s
+}
+.who-btn:active{transform:scale(.98)}
+.who-btn.on{background:var(--tabc);border-color:transparent;color:#fff}
+.who-em{font-size:24px;line-height:1}
+
+/* a parent's view shows the ticks without offering to change them */
+.task.locked{cursor:default}
+.task.locked:active{background:transparent}
+.stamp{margin:-4px 0 12px;font-size:12px;font-weight:650;color:var(--muted)}
+
+#publishBtn[hidden]{display:none}
+#publishHint{margin:8px 0 14px}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+
+.toast{
+  position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:70;
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;
+  font:inherit;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)
+}
+
+</style>
+</head>
+<body>
+<!-- The page rebuilds itself from this template when it publishes a new
+     version, so the markup lives here and never in the rendered DOM. -->
+<template id="shell">
+
+  <div class="app">
+
+    <div class="banner" id="banner" hidden></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">✅</span>
+        <div>
+          <h1 data-t="appTitle"></h1>
+          <p class="sub" id="streakLine"></p>
+        </div>
+      </div>
+      <div class="tools">
+        <button class="icon-btn" id="whoBtn" data-t-title="switchUser">🙋</button>
+        <button class="icon-btn" id="langBtn" data-t-title="switchLang">EN</button>
+        <button class="icon-btn" id="themeBtn" data-t-title="switchTheme">🌗</button>
+        <button class="icon-btn" id="settingsBtn" data-t-title="settingsTitle">⚙️</button>
+      </div>
+    </header>
+
+    <nav class="datebar">
+      <button class="date-nav" id="prevDay" data-t-title="prevDay">‹</button>
+      <button class="date-label" id="dateLabel"></button>
+      <button class="date-nav" id="nextDay" data-t-title="nextDay">›</button>
+    </nav>
+
+    <nav class="tabs" id="tabs"></nav>
+
+    <main id="view"></main>
+
+    <footer class="footer">
+      <button class="btn btn-primary big" id="reportBtn"></button>
+    </footer>
+  </div>
+
+  <!-- Report / send sheet -->
+  <div class="sheet-wrap" id="reportSheet" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 data-t="reportTitle"></h2>
+        <button class="icon-btn" data-close data-t-title="close">✕</button>
+      </div>
+      <button class="btn btn-primary big" id="publishBtn"></button>
+      <button class="btn btn-wa big" id="linkBtn" data-t="shareLink"></button>
+      <p class="hint" id="publishHint"></p>
+      <pre class="report" id="reportText"></pre>
+      <div class="sheet-actions">
+        <button class="btn btn-wa" id="waBtn" data-t="whatsapp"></button>
+        <button class="btn" id="mailBtn" data-t="email"></button>
+        <button class="btn" id="copyBtn" data-t="copy"></button>
+      </div>
+      <p class="hint" data-t="reportHint"></p>
+    </div>
+  </div>
+
+  <!-- Settings sheet -->
+  <div class="sheet-wrap" id="settingsSheet" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 data-t="settingsTitle"></h2>
+        <button class="icon-btn" data-close data-t-title="close">✕</button>
+      </div>
+      <button class="btn btn-primary" id="manageTasks" data-t="manageTasks"></button>
+      <div class="settings" id="settingsBody"></div>
+      <div class="sheet-actions">
+        <button class="btn btn-primary" id="saveSettings" data-t="save"></button>
+      </div>
+      <p class="hint" data-t="settingsHint"></p>
+    </div>
+  </div>
+
+  <!-- Task editor -->
+  <div class="sheet-wrap" id="tasksSheet" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 data-t="tasksTitle"></h2>
+        <button class="icon-btn" data-close data-t-title="close">✕</button>
+      </div>
+      <div id="tasksBody"></div>
+    </div>
+  </div>
+
+  <!-- Who are you? -->
+  <div class="sheet-wrap" id="whoSheet" hidden>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 data-t="whoTitle"></h2>
+        <button class="icon-btn" data-close data-t-title="close" id="whoClose">✕</button>
+      </div>
+      <div class="who" id="whoBody"></div>
+      <p class="hint" data-t="whoHint"></p>
+    </div>
+  </div>
+
+  <canvas id="confetti"></canvas>
+
+</template>
+
+<div id="root"></div>
+
+<script id="state" type="application/json">{}</script>
+<script id="app">
+/* ============================================================
+   Daily Check — family checklist for Ariel & Itamar
+   Hebrew + English, light/dark/auto theme.
+   Everything is stored in this browser (localStorage).
+   ============================================================ */
+
+const STORE_KEY = 'dailyCheck.v1';
+const PREFS_KEY = 'dailyCheck.prefs';
+const PAGE_TITLE = 'Ariel &amp; Itamar Daily Check';
+
+/* The markup lives in <template id="shell"> so the page can reproduce its own
+   source when it publishes a new version. Build the DOM from it first. */
+document.getElementById('root').appendChild(
+  document.getElementById('shell').content.cloneNode(true));
+
+const DEFAULT_SETTINGS = {
+  kids: {
+    ariel:  { name: 'Ariel',  nameHe: 'אריאל', emoji: '🦸', color: '#2f7cf6', schoolTime: '07:30', screenLimit: 120 },
+    itamar: { name: 'Itamar', nameHe: 'איתמר', emoji: '🐲', color: '#f0731a', schoolTime: '07:30', screenLimit: 120 }
+  },
+  parentPhone: '',
+  parentEmail: ''
+};
+
+/* Per-device, never shared: which language and theme this person likes,
+   and who they are. Kept out of the family data on purpose. */
+const DEFAULT_PREFS = { lang: 'he', theme: 'auto', me: null, localTs: 0 };
+
+const KID_IDS = ['ariel', 'itamar'];
+const THEMES = ['auto', 'light', 'dark'];
+const THEME_ICON = { auto: '🌗', light: '☀️', dark: '🌙' };
+
+const PARTS = [
+  { id: 'morning', icon: '🌅' },
+  { id: 'noon',    icon: '☀️' },
+  { id: 'night',   icon: '🌙' }
+];
+
+/* The task list is DATA, so parents can add and change it. Built-in tasks
+   carry a `key` into STRINGS; anything a parent types carries a `label`. */
+const DEFAULT_TASKS = [
+  { id: 'teeth_am',  key: 'teeth_am',  icon: '\u{1FAA5}', part: 'morning', kids: ['ariel', 'itamar'] },
+  { id: 'dog_am',    key: 'dog',  noteKey: 'dogAm',   icon: '\u{1F415}', part: 'morning', kids: ['ariel'] },
+  { id: 'dog_noon',  key: 'dog',  noteKey: 'dogNoon', icon: '\u{1F415}', part: 'noon',    kids: ['itamar'] },
+  { id: 'school',    key: 'school',    icon: '\u{1F392}', part: 'morning', kids: ['ariel', 'itamar'], type: 'time' },
+  { id: 'lunch',     key: 'lunch',     icon: '\u{1F37D}', part: 'noon',    kids: ['ariel', 'itamar'] },
+  { id: 'shower',    key: 'shower',    icon: '\u{1F6BF}', part: 'noon',    kids: ['ariel', 'itamar'] },
+  { id: 'managebac', key: 'managebac', noteKey: 'managebacNote', icon: '\u{1F4DA}', part: 'night', kids: ['ariel', 'itamar'] },
+  { id: 'teeth_pm',  key: 'teeth_pm',  icon: '\u{1FAA5}', part: 'night',   kids: ['ariel', 'itamar'] },
+  { id: 'screen',    key: 'screen',    icon: '\u{1F4F1}', part: 'night',   kids: ['ariel', 'itamar'], type: 'screen' }
+];
+
+const PART_ORDER = { morning: 0, noon: 1, night: 2 };
+
+function tasksFor(kidId) {
+  return store.tasks
+    .filter(task => task.kids.indexOf(kidId) !== -1)
+    .sort((a, b) => PART_ORDER[a.part] - PART_ORDER[b.part] ||
+                    /* the screen-time meter always closes the day */
+                    (a.type === 'screen' ? 1 : 0) - (b.type === 'screen' ? 1 : 0));
+}
+
+/* A parent's own wording wins over the built-in translation. */
+function taskLabel(task) { return task.label ? task.label : t(task.key); }
+function taskNote(task) { return task.note ? task.note : (task.noteKey ? t(task.noteKey) : ''); }
+function timeTaskId(kidId) {
+  const task = tasksFor(kidId).filter(x => x.type === 'time')[0];
+  return task ? task.id : null;
+}
+
+/* ---------------- language ---------------- */
+
+const STRINGS = {
+  en: {
+    appTitle: 'Daily Check',
+    switchLang: 'עברית',
+    switchTheme: 'Light / dark',
+    close: 'Close',
+    prevDay: 'Previous day',
+    nextDay: 'Next day',
+    today: 'Today',
+    yesterday: 'Yesterday',
+    parents: 'Parents',
+    morning: 'Morning',
+    noon: 'Noon',
+    night: 'Night',
+
+    teeth_am: 'Brush teeth',
+    teeth_pm: 'Brush teeth',
+    dog: 'Take the dog out',
+    dogAm: 'Morning walk',
+    dogNoon: 'Noon walk',
+    school: 'Leave for school on time',
+    lunch: 'Eat a proper meal',
+    shower: 'Shower',
+    managebac: 'Check ManageBac',
+    managebacNote: 'Homework and deadlines',
+    screen: 'Screen time',
+
+    target: t => 'Target ' + t,
+    limit: v => 'Limit ' + v,
+    onTime: 'on time',
+    late: 'late',
+    chipOnTime: '⏰ On time',
+    chipLate: '⏰ Late',
+    doneOf: (a, b) => a + ' of ' + b + ' done',
+    streak: n => '🔥 ' + n + ' day streak',
+    allDone: 'All done — amazing! 🎉',
+    almost: 'Almost there, keep going!',
+    goodStart: n => 'Good start — ' + n + ' left to do.',
+    nothingYet: "Nothing checked yet. Let's go!",
+
+    sendToParents: '📤 Send to Mom & Dad',
+    reportTitle: 'Report to parents',
+    whatsapp: '💬 WhatsApp',
+    email: '✉️ Email',
+    copy: '📋 Copy',
+    copied: 'Copied ✅',
+    reportHint: 'Nothing is sent automatically — you pick how to send it.',
+
+    settingsTitle: '⚙️ Parents settings',
+    save: 'Save',
+    settingsHint: 'Saved on this device only.',
+    fName: 'Name',
+    fEmoji: 'Avatar (emoji)',
+    fSchool: 'Must leave for school by',
+    fScreen: 'Screen time limit (minutes)',
+    fPhone: 'Parent WhatsApp number',
+    fPhoneHint: 'With country code, no spaces.',
+    fMail: 'Parent email',
+
+    last7: '📊 Last 7 days',
+    streaks: '🔥 Streaks',
+    perfectDays: 'perfect days in a row',
+    legendFull: 'All done',
+    legendPart: 'Partly',
+    legendNone: 'Nothing',
+
+    reportHead: d => '📋 Daily Check — ' + d,
+    perfectDay: ' 🎉 perfect day!',
+    leftAt: t => 'Left for school at ' + t,
+    leftForSchool: 'Left for school',
+    lateTarget: t => ' (late, target ' + t + ')',
+    onTimeParen: ' (on time)',
+    screenLine: (used, lim) => 'Screen time: ' + used + ' / ' + lim,
+    reportFoot: '\nSent from our Daily Check ✅',
+
+    shareLink: '\u{1F517} Send a link to the parents',
+    shareLinkHint: 'The whole day travels inside the link \u2014 they just tap it. No account needed.',
+    linkCopied: 'Link copied \u2705',
+    gotUpdate: '\u2705 Opened an update from the boys.',
+    badLink: '\u26a0\ufe0f That link was damaged \u2014 ask them to send it again.',
+
+    tasksTitle: 'Tasks',
+    manageTasks: '\u{1F4DD} Add or change tasks',
+    addTask: '\u2795 New task',
+    edit: 'Edit',
+    deleteTask: 'Delete',
+    cancel: 'Cancel',
+    confirmDelete: name => 'Delete "' + name + '"?',
+    fTaskLabel: 'Task name',
+    fTaskIcon: 'Emoji',
+    fTaskPart: 'When',
+    fTaskKids: 'Who does it',
+    fixedKind: 'special',
+    tasksHint: 'Task changes reach your parents with the next update.',
+
+    switchUser: 'Switch user',
+    whoTitle: 'Who are you?',
+    whoHint: 'Saved on this device only. You can change it any time.',
+    publishNow: '\u{1F4E4} Update the parents',
+    publishing: 'Sending\u2026',
+    publishDirty: "Your parents haven't seen these ticks yet.",
+    publishClean: d => 'Your parents can see everything up to ' + d + '.',
+    publishNever: 'Never sent to your parents yet.',
+    publishNoApi: 'Direct update only works on the online link \u2014 WhatsApp always works.',
+    publishDenied: 'Only the person the link belongs to can update it. Send by WhatsApp instead.',
+    publishTooBig: 'Too big to update. Send by WhatsApp instead.',
+    publishBusy: 'Too many updates just now \u2014 wait a minute and try again.',
+    publishFailed: 'The update did not go through. Try again, or send by WhatsApp.',
+    viewOnly: '\u{1F440} View only',
+    parentsSeeing: 'What the boys ticked',
+    updatedBy: (d, who) => 'Updated ' + d + ' by ' + who,
+
+    noStorage: '⚠️ This browser will not let the page save. Your checks work now, ' +
+               'but they disappear when you close the tab. Use the online link instead.',
+    crashed: m => '⚠️ Something broke: ' + m + '  (tell Claude this message)',
+    hours: (h, m) => (h && m) ? h + 'h ' + m + 'm' : h ? h + 'h' : m + 'm'
+  },
+
+  he: {
+    appTitle: 'צ׳ק יומי',
+    switchLang: 'English',
+    switchTheme: 'בהיר / כהה',
+    close: 'סגירה',
+    prevDay: 'יום קודם',
+    nextDay: 'יום הבא',
+    today: 'היום',
+    yesterday: 'אתמול',
+    parents: 'הורים',
+    morning: 'בוקר',
+    noon: 'צהריים',
+    night: 'לילה',
+
+    teeth_am: 'לצחצח שיניים',
+    teeth_pm: 'לצחצח שיניים',
+    dog: 'להוציא את הכלב',
+    dogAm: 'טיול בוקר',
+    dogNoon: 'טיול צהריים',
+    school: 'לצאת לבית הספר בזמן',
+    lunch: 'לאכול ארוחה מסודרת',
+    shower: 'להתקלח',
+    managebac: 'לבדוק ManageBac',
+    managebacNote: 'שיעורי בית ומטלות',
+    screen: 'זמן מסך',
+
+    target: t => 'יעד ' + t,
+    limit: v => 'מגבלה ' + v,
+    onTime: 'בזמן',
+    late: 'באיחור',
+    chipOnTime: '⏰ בזמן',
+    chipLate: '⏰ באיחור',
+    doneOf: (a, b) => 'בוצעו ' + a + ' מתוך ' + b,
+    streak: n => '🔥 ' + n + ' ימים ברצף',
+    allDone: 'הכל בוצע — מעולה! 🎉',
+    almost: 'כמעט שם, ממשיכים!',
+    goodStart: n => 'התחלה טובה — נשארו ' + n + '.',
+    nothingYet: 'עוד לא סומן כלום. יאללה!',
+
+    sendToParents: '📤 לשלוח לאמא ואבא',
+    reportTitle: 'דוח להורים',
+    whatsapp: '💬 וואטסאפ',
+    email: '✉️ אימייל',
+    copy: '📋 העתקה',
+    copied: 'הועתק ✅',
+    reportHint: 'שום דבר לא נשלח לבד — אתם בוחרים איך לשלוח.',
+
+    settingsTitle: '⚙️ הגדרות הורים',
+    save: 'שמירה',
+    settingsHint: 'נשמר רק במכשיר הזה.',
+    fName: 'שם',
+    fEmoji: 'אווטאר (אימוג׳י)',
+    fSchool: 'לצאת לבית הספר עד',
+    fScreen: 'מגבלת זמן מסך (דקות)',
+    fPhone: 'מספר וואטסאפ של ההורים',
+    fPhoneHint: 'עם קידומת מדינה, בלי רווחים.',
+    fMail: 'אימייל של ההורים',
+
+    last7: '📊 7 הימים האחרונים',
+    streaks: '🔥 רצפים',
+    perfectDays: 'ימים מושלמים ברצף',
+    legendFull: 'הכל בוצע',
+    legendPart: 'חלקי',
+    legendNone: 'כלום',
+
+    reportHead: d => '📋 צ׳ק יומי — ' + d,
+    perfectDay: ' 🎉 יום מושלם!',
+    leftAt: t => 'יצא לבית הספר בשעה ' + t,
+    leftForSchool: 'יצא לבית הספר',
+    lateTarget: t => ' (באיחור, היעד ' + t + ')',
+    onTimeParen: ' (בזמן)',
+    screenLine: (used, lim) => 'זמן מסך: ' + used + ' מתוך ' + lim,
+    reportFoot: '\nנשלח מהצ׳ק היומי שלנו ✅',
+
+    shareLink: '\u{1F517} \u05DC\u05E9\u05DC\u05D5\u05D7 \u05E7\u05D9\u05E9\u05D5\u05E8 \u05DC\u05D4\u05D5\u05E8\u05D9\u05DD',
+    shareLinkHint: '\u05DB\u05DC \u05D4\u05D9\u05D5\u05DD \u05E0\u05DE\u05E6\u05D0 \u05D1\u05EA\u05D5\u05DA \u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u2014 \u05E8\u05E7 \u05DC\u05D5\u05D7\u05E6\u05D9\u05DD \u05E2\u05DC\u05D9\u05D5. \u05D1\u05DC\u05D9 \u05D7\u05E9\u05D1\u05D5\u05DF.',
+    linkCopied: '\u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u05D4\u05D5\u05E2\u05EA\u05E7 \u2705',
+    gotUpdate: '\u2705 \u05E0\u05E4\u05EA\u05D7 \u05E2\u05D3\u05DB\u05D5\u05DF \u05DE\u05D4\u05D9\u05DC\u05D3\u05D9\u05DD.',
+    badLink: '\u26a0\ufe0f \u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u05E0\u05E4\u05D2\u05DD \u2014 \u05D1\u05E7\u05E9\u05D5 \u05E9\u05D9\u05E9\u05DC\u05D7\u05D5 \u05E9\u05D5\u05D1.',
+
+    tasksTitle: '\u05D4\u05DE\u05E9\u05D9\u05DE\u05D5\u05EA',
+    manageTasks: '\u{1F4DD} \u05D4\u05D5\u05E1\u05E4\u05D4 \u05D5\u05E9\u05D9\u05E0\u05D5\u05D9 \u05DE\u05E9\u05D9\u05DE\u05D5\u05EA',
+    addTask: '\u2795 \u05DE\u05E9\u05D9\u05DE\u05D4 \u05D7\u05D3\u05E9\u05D4',
+    edit: '\u05E2\u05E8\u05D9\u05DB\u05D4',
+    deleteTask: '\u05DE\u05D7\u05D9\u05E7\u05D4',
+    cancel: '\u05D1\u05D9\u05D8\u05D5\u05DC',
+    confirmDelete: name => '\u05DC\u05DE\u05D7\u05D5\u05E7 \u05D0\u05EA "' + name + '"?',
+    fTaskLabel: '\u05E9\u05DD \u05D4\u05DE\u05E9\u05D9\u05DE\u05D4',
+    fTaskIcon: '\u05D0\u05D9\u05DE\u05D5\u05D2\u05F3\u05D9',
+    fTaskPart: '\u05DE\u05EA\u05D9',
+    fTaskKids: '\u05DE\u05D9 \u05E2\u05D5\u05E9\u05D4',
+    fixedKind: '\u05DE\u05D9\u05D5\u05D7\u05D3\u05EA',
+    tasksHint: '\u05E9\u05D9\u05E0\u05D5\u05D9\u05D9\u05DD \u05D1\u05DE\u05E9\u05D9\u05DE\u05D5\u05EA \u05DE\u05D2\u05D9\u05E2\u05D9\u05DD \u05DC\u05D4\u05D5\u05E8\u05D9\u05DD \u05E2\u05DD \u05D4\u05E2\u05D3\u05DB\u05D5\u05DF \u05D4\u05D1\u05D0.',
+
+    switchUser: '\u05D4\u05D7\u05DC\u05E4\u05EA \u05DE\u05E9\u05EA\u05DE\u05E9',
+    whoTitle: '\u05DE\u05D9 \u05D0\u05EA\u05D4?',
+    whoHint: '\u05E0\u05E9\u05DE\u05E8 \u05E8\u05E7 \u05D1\u05DE\u05DB\u05E9\u05D9\u05E8 \u05D4\u05D6\u05D4. \u05D0\u05E4\u05E9\u05E8 \u05DC\u05E9\u05E0\u05D5\u05EA \u05DE\u05EA\u05D9 \u05E9\u05E8\u05D5\u05E6\u05D9\u05DD.',
+    publishNow: '\u{1F4E4} \u05DC\u05E2\u05D3\u05DB\u05DF \u05D0\u05EA \u05D4\u05D4\u05D5\u05E8\u05D9\u05DD',
+    publishing: '\u05E9\u05D5\u05DC\u05D7\u2026',
+    publishDirty: '\u05D4\u05D4\u05D5\u05E8\u05D9\u05DD \u05E2\u05D5\u05D3 \u05DC\u05D0 \u05E8\u05D0\u05D5 \u05D0\u05EA \u05D4\u05E1\u05D9\u05DE\u05D5\u05E0\u05D9\u05DD \u05D4\u05D0\u05DC\u05D4.',
+    publishClean: d => '\u05D4\u05D4\u05D5\u05E8\u05D9\u05DD \u05E8\u05D5\u05D0\u05D9\u05DD \u05D4\u05DB\u05DC \u05E2\u05D3 ' + d + '.',
+    publishNever: '\u05E2\u05D5\u05D3 \u05DC\u05D0 \u05E0\u05E9\u05DC\u05D7 \u05DC\u05D4\u05D5\u05E8\u05D9\u05DD.',
+    publishNoApi: '\u05E2\u05D3\u05DB\u05D5\u05DF \u05D9\u05E9\u05D9\u05E8 \u05E2\u05D5\u05D1\u05D3 \u05E8\u05E7 \u05D1\u05E7\u05D9\u05E9\u05D5\u05E8 \u05D1\u05D0\u05D9\u05E0\u05D8\u05E8\u05E0\u05D8. \u05D5\u05D5\u05D0\u05D8\u05E1\u05D0\u05E4 \u05EA\u05DE\u05D9\u05D3 \u05E2\u05D5\u05D1\u05D3.',
+    publishDenied: '\u05E8\u05E7 \u05DE\u05D9 \u05E9\u05D4\u05E7\u05D9\u05E9\u05D5\u05E8 \u05E9\u05D9\u05D9\u05DA \u05DC\u05D5 \u05D9\u05DB\u05D5\u05DC \u05DC\u05E2\u05D3\u05DB\u05DF. \u05E9\u05DC\u05D7\u05D5 \u05D1\u05D5\u05D5\u05D0\u05D8\u05E1\u05D0\u05E4 \u05D1\u05DE\u05E7\u05D5\u05DD.',
+    publishTooBig: '\u05D2\u05D3\u05D5\u05DC \u05DE\u05D3\u05D9 \u05DC\u05E2\u05D3\u05DB\u05D5\u05DF. \u05E9\u05DC\u05D7\u05D5 \u05D1\u05D5\u05D5\u05D0\u05D8\u05E1\u05D0\u05E4 \u05D1\u05DE\u05E7\u05D5\u05DD.',
+    publishBusy: '\u05D9\u05D5\u05EA\u05E8 \u05DE\u05D3\u05D9 \u05E2\u05D3\u05DB\u05D5\u05E0\u05D9\u05DD \u05DB\u05E8\u05D2\u05E2 \u2014 \u05D7\u05DB\u05D5 \u05D3\u05E7\u05D4 \u05D5\u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1.',
+    publishFailed: '\u05D4\u05E2\u05D3\u05DB\u05D5\u05DF \u05DC\u05D0 \u05E2\u05D1\u05E8. \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1, \u05D0\u05D5 \u05E9\u05DC\u05D7\u05D5 \u05D1\u05D5\u05D5\u05D0\u05D8\u05E1\u05D0\u05E4.',
+    viewOnly: '\u{1F440} \u05E6\u05E4\u05D9\u05D9\u05D4 \u05D1\u05DC\u05D1\u05D3',
+    parentsSeeing: '\u05DE\u05D4 \u05E9\u05D4\u05D9\u05DC\u05D3\u05D9\u05DD \u05E1\u05D9\u05DE\u05E0\u05D5',
+    updatedBy: (d, who) => '\u05E2\u05D5\u05D3\u05DB\u05DF ' + d + ' \u05E2\u05DC \u05D9\u05D3\u05D9 ' + who,
+
+    noStorage: '⚠️ הדפדפן הזה לא נותן לדף לשמור. הסימונים עובדים עכשיו, ' +
+               'אבל ייעלמו כשתסגרו את הלשונית. עדיף להשתמש בקישור באינטרנט.',
+    crashed: m => '⚠️ משהו נשבר: ' + m + '  (תראו את ההודעה הזאת לקלוד)',
+    hours: (h, m) => (h && m) ? h + 'ש ' + m + 'ד' : h ? h + 'ש' : m + 'ד'
+  }
+};
+
+function t(key, ...args) {
+  const table = STRINGS[prefs.lang] || STRINGS.en;
+  const v = table[key];
+  if (v === undefined) return key;
+  return typeof v === 'function' ? v(...args) : v;
+}
+
+function isHe() { return prefs.lang === 'he'; }
+function locale() { return isHe() ? 'he-IL' : 'en-GB'; }
+function kidName(kidId) {
+  const c = store.settings.kids[kidId];
+  return (isHe() && c.nameHe) ? c.nameHe : c.name;
+}
+
+/* ---------------- storage ---------------- */
+
+let prefs = loadPrefs();
+let store = load();
+let currentDate = todayKey();
+let currentTab = prefs.me === 'parents' ? 'parents' : (prefs.me || 'ariel');
+let storageWorks = true;
+
+function loadPrefs() {
+  const out = Object.assign({}, DEFAULT_PREFS);
+  try { Object.assign(out, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
+  return out;
+}
+
+function savePrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+}
+
+/* Two sources of truth to reconcile: what this device did (localStorage) and
+   what the last published version carries (embedded JSON). Newest wins, per
+   kid per day, so nobody's ticks are silently thrown away. */
+function load() {
+  let local = null, published = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) {}
+  try {
+    const raw = document.getElementById('state').textContent.trim();
+    if (raw && raw !== '{}') published = JSON.parse(raw);
+  } catch (e) {}
+
+  const base = {
+    days: {},
+    tasks: (published && published.tasks) || (local && local.tasks) ||
+           JSON.parse(JSON.stringify(DEFAULT_TASKS)),
+    settings: mergeSettings((published && published.settings) || (local && local.settings)),
+    updatedAt: (published && published.updatedAt) || (local && local.updatedAt) || null,
+    updatedBy: (published && published.updatedBy) || (local && local.updatedBy) || null
+  };
+
+  [published, local].forEach(src => {
+    if (!src || !src.days) return;
+    Object.keys(src.days).forEach(dk => {
+      if (!base.days[dk]) base.days[dk] = {};
+      KID_IDS.forEach(k => {
+        const rec = src.days[dk][k];
+        if (!rec) return;
+        const have = base.days[dk][k];
+        if (!have || (rec.ts || 0) > (have.ts || 0)) base.days[dk][k] = rec;
+      });
+    });
+  });
+
+  /* The dog used to be one task with a different time per kid; it is now two. */
+  Object.keys(base.days).forEach(dk => {
+    KID_IDS.forEach(k => {
+      const rec = base.days[dk][k];
+      if (rec && rec.done && rec.done.dog) {
+        rec.done[k === 'ariel' ? 'dog_am' : 'dog_noon'] = true;
+        delete rec.done.dog;
+      }
+    });
+  });
+
+  return base;
+}
+
+function mergeSettings(s) {
+  const out = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  if (!s) return out;
+  ['parentPhone', 'parentEmail'].forEach(k => { if (s[k]) out[k] = s[k]; });
+  KID_IDS.forEach(k => { if (s.kids && s.kids[k]) Object.assign(out.kids[k], s.kids[k]); });
+  return out;
+}
+
+/* Some browsers block storage on file:// pages or when "block all cookies"
+   is on. Never let that break the app — fall back to memory and say so once. */
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  } catch (e) {
+    if (storageWorks) { storageWorks = false; showBanner(t('noStorage')); }
+  }
+}
+
+/* Every edit stamps the kid-day record and this device, so a merge after a
+   publish can tell whose data is newer. */
+function touch(rec) {
+  rec.ts = Date.now();
+  prefs.localTs = rec.ts;
+  savePrefs();
+  save();
+}
+
+function showBanner(msg) {
+  const b = document.getElementById('banner');
+  if (!b) return;
+  b.textContent = msg;
+  b.hidden = false;
+}
+
+function dayData(dateKey) {
+  if (!store.days[dateKey]) store.days[dateKey] = {};
+  const d = store.days[dateKey];
+  KID_IDS.forEach(k => {
+    if (!d[k]) d[k] = { done: {}, times: {}, screen: null };
+    if (d[k].screen === undefined) d[k].screen = null;
+  });
+  return d;
+}
+
+/* ---------------- dates ---------------- */
+
+function todayKey() { return keyOf(new Date()); }
+function keyOf(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function dateFromKey(k) {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function shiftDate(k, days) {
+  const d = dateFromKey(k);
+  d.setDate(d.getDate() + days);
+  return keyOf(d);
+}
+function prettyDate(k) {
+  const d = dateFromKey(k);
+  const weekday = d.toLocaleDateString(locale(), { weekday: 'long' });
+  if (k === todayKey()) return t('today') + ' · ' + weekday;
+  if (k === shiftDate(todayKey(), -1)) return t('yesterday') + ' · ' + weekday;
+  return d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' });
+}
+
+/* ---------------- scoring ---------------- */
+
+function isDone(task, d, cfg) {
+  if (task.type === 'screen') return d.screen !== null && d.screen <= cfg.screenLimit;
+  if (task.type === 'time') return !!d.done[task.id] && (!d.times[task.id] || d.times[task.id] <= cfg.schoolTime);
+  return !!d.done[task.id];
+}
+
+function scoreOf(kidId, dateKey) {
+  const d = dayData(dateKey)[kidId];
+  const cfg = store.settings.kids[kidId];
+  const tasks = tasksFor(kidId);
+  let done = 0;
+  tasks.forEach(task => { if (isDone(task, d, cfg)) done++; });
+  return { done, total: tasks.length, pct: Math.round((done / tasks.length) * 100) };
+}
+
+function onTime(kidId, dateKey) {
+  const id = timeTaskId(kidId);
+  const time = id && dayData(dateKey)[kidId].times[id];
+  if (!time) return null;
+  return time <= store.settings.kids[kidId].schoolTime;
+}
+
+function fmtMins(m) {
+  if (m === null || m === undefined) return '—';
+  return t('hours', Math.floor(m / 60), m % 60);
+}
+
+function streakOf(kidId) {
+  let n = 0;
+  let k = todayKey();
+  if (scoreOf(kidId, k).pct < 100) k = shiftDate(k, -1);
+  while (store.days[k] && scoreOf(kidId, k).pct === 100) { n++; k = shiftDate(k, -1); }
+  return n;
+}
+
+/* ---------------- publishing to the parents ---------------- */
+
+/* The page can rewrite itself as a new published version. That is how the
+   parents see anything: they open the same link and get the last version the
+   boys sent. Everything below degrades to "WhatsApp only" when the page is
+   not running inside a viewer that grants the capability. */
+
+let artifactApi = null;      /* null until resolved, and null forever offline */
+let publishState = 'idle';   /* idle | working | denied */
+
+function readOnly() { return prefs.me === 'parents' || publishState === 'denied'; }
+function isDirty() { return (prefs.localTs || 0) > Date.parse(store.updatedAt || 0) || !store.updatedAt; }
+
+function canRegenerate() {
+  return !!(document.getElementById('css') && document.getElementById('app'));
+}
+
+/* Rebuild this page's own source. Never serialize the live DOM — the markup
+   comes from the untouched <template>, the code and styles from their own
+   inline tags, and the state from the object we hold. */
+function fullDoc() {
+  const css = document.getElementById('css');
+  const app = document.getElementById('app');
+  const shell = document.getElementById('shell');
+  if (!css || !app || !shell) return null;
+  const close = '<' + '/script>';
+  return '<!doctype html>\n<html lang="' + prefs.lang + '" dir="' + (isHe() ? 'rtl' : 'ltr') + '">\n' +
+    '<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
+    '<title>' + PAGE_TITLE + '</title>\n' +
+    '<style id="css">' + css.textContent + '</style>\n</head>\n<body>\n' +
+    '<template id="shell">' + shell.innerHTML + '</template>\n' +
+    '<div id="root"></div>\n' +
+    '<script id="state" type="application/json">' + jsonForScript(store) + close + '\n' +
+    '<script id="app">' + app.textContent + close + '\n' +
+    '</body>\n</html>';
+}
+
+/* < inside a script element would close it early. */
+function jsonForScript(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c');
+}
+
+async function connectArtifact() {
+  if (!window.claude || !window.claude.use) return;
+  try { artifactApi = await window.claude.use('artifact'); } catch (e) { artifactApi = null; }
+  updatePublishUI();
+}
+
+async function publishToParents() {
+  if (publishState === 'working') return;
+  const btn = document.getElementById('publishBtn');
+
+  if (!artifactApi || !canRegenerate()) { setPublishHint(t('publishNoApi')); return; }
+
+  publishState = 'working';
+  btn.disabled = true;
+  btn.textContent = t('publishing');
+
+  store.updatedAt = new Date().toISOString();
+  store.updatedBy = prefs.me && prefs.me !== 'parents' ? prefs.me : 'ariel';
+  save();
+
+  try {
+    await artifactApi.publish(fullDoc());
+    /* Success reloads every open view, this one included. */
+  } catch (err) {
+    const code = err && err.code;
+    publishState = code === 'not_writer' || code === 'not_granted' ||
+                   code === 'not_declared' || code === 'capability_disabled' ||
+                   code === 'capability_removed' || code === 'consent_required' ? 'denied' : 'idle';
+    if (code === 'conflict') return;          /* the view is already reloading */
+    setPublishHint(
+      publishState === 'denied' ? t('publishDenied') :
+      code === 'too_large' ? t('publishTooBig') :
+      code === 'rate_limited' ? t('publishBusy') : t('publishFailed'));
+    btn.disabled = publishState === 'denied';
+    btn.textContent = t('publishNow');
+    render();
+  }
+}
+
+function setPublishHint(msg) {
+  const el = document.getElementById('publishHint');
+  if (el) el.textContent = msg;
+}
+
+function updatePublishUI() {
+  const btn = document.getElementById('publishBtn');
+  if (!btn) return;
+  const available = !!artifactApi && canRegenerate() && publishState !== 'denied' && prefs.me !== 'parents';
+  btn.hidden = !available;
+  btn.textContent = t('publishNow');
+  btn.disabled = false;
+
+  if (!available) {
+    setPublishHint(publishState === 'denied' ? t('publishDenied') : t('publishNoApi'));
+  } else if (isDirty()) {
+    setPublishHint(t('publishDirty'));
+  } else {
+    setPublishHint(t('publishClean', new Date(store.updatedAt).toLocaleString(locale(),
+      { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+  }
+}
+
+/* ---------------- chrome (language + theme) ---------------- */
+
+function applyChrome() {
+  const root = document.documentElement;
+  root.lang = prefs.lang;
+  root.dir = isHe() ? 'rtl' : 'ltr';
+
+  if (prefs.theme === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', prefs.theme);
+
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll('[data-t-title]').forEach(el => { el.title = t(el.dataset.tTitle); });
+
+  document.getElementById('themeBtn').textContent = THEME_ICON[prefs.theme];
+  document.getElementById('langBtn').textContent = isHe() ? 'EN' : 'עב';
+  document.getElementById('prevDay').textContent = isHe() ? '›' : '‹';
+  document.getElementById('nextDay').textContent = isHe() ? '‹' : '›';
+}
+
+/* ---------------- rendering ---------------- */
+
+const view = document.getElementById('view');
+const tabsEl = document.getElementById('tabs');
+
+function render() {
+  applyChrome();
+  const foot = document.getElementById('reportBtn');
+  foot.textContent = t('sendToParents');
+  foot.hidden = prefs.me === 'parents';
+  document.getElementById('dateLabel').textContent = prettyDate(currentDate);
+  document.getElementById('nextDay').disabled = currentDate >= todayKey();
+  renderTabs();
+  if (currentTab === 'parents') renderParents();
+  else renderKid(currentTab);
+  renderStreakLine();
+}
+
+function renderStreakLine() {
+  document.getElementById('streakLine').textContent = KID_IDS.map(k => {
+    const s = scoreOf(k, currentDate);
+    return kidName(k) + ' ' + s.done + '/' + s.total;
+  }).join('  ·  ');
+}
+
+function renderTabs() {
+  tabsEl.innerHTML = '';
+  KID_IDS.forEach(k => {
+    const cfg = store.settings.kids[k];
+    const s = scoreOf(k, currentDate);
+    const b = document.createElement('button');
+    b.className = 'tab' + (currentTab === k ? ' on' : '');
+    b.style.setProperty('--tabc', cfg.color);
+    b.setAttribute('aria-label', kidName(k) + ' ' + t('doneOf', s.done, s.total));
+    b.innerHTML = '<span class="em">' + cfg.emoji + '</span><span>' + esc(kidName(k)) +
+                  '</span><span class="mini">' + s.done + '/' + s.total + '</span>';
+    b.onclick = () => { currentTab = k; render(); };
+    tabsEl.appendChild(b);
+  });
+  const p = document.createElement('button');
+  p.className = 'tab' + (currentTab === 'parents' ? ' on' : '');
+  p.style.setProperty('--tabc', 'var(--parents)');
+  p.setAttribute('aria-label', t('parents'));
+  p.innerHTML = '<span class="em">👨‍👩‍👦</span><span>' + t('parents') + '</span>';
+  p.onclick = () => { currentTab = 'parents'; render(); };
+  tabsEl.appendChild(p);
+}
+
+function renderKid(kidId) {
+  const cfg = store.settings.kids[kidId];
+  const data = dayData(currentDate)[kidId];
+  const tasks = tasksFor(kidId);
+  const s = scoreOf(kidId, currentDate);
+
+  document.documentElement.style.setProperty('--accent', cfg.color);
+  document.documentElement.style.setProperty('--accent-soft',
+    kidId === 'ariel' ? 'var(--ariel-soft)' : 'var(--itamar-soft)');
+
+  const streak = streakOf(kidId);
+  const punctual = onTime(kidId, currentDate);
+
+  let html = '<section class="hero">' + ring(s.pct, cfg.color) +
+    '<div class="hero-txt"><h2>' + cfg.emoji + ' ' + esc(kidName(kidId)) + '</h2>' +
+    '<p>' + heroMsg(s) + '</p><div class="chips">' +
+    '<span class="chip">' + t('doneOf', s.done, s.total) + '</span>' +
+    (streak > 0 ? '<span class="chip good">' + t('streak', streak) + '</span>' : '') +
+    (punctual === true ? '<span class="chip good">' + t('chipOnTime') + '</span>' : '') +
+    (punctual === false ? '<span class="chip bad">' + t('chipLate') + '</span>' : '') +
+    '</div></div></section>';
+
+  PARTS.forEach(part => {
+    const list = tasks.filter(task => task.part === part.id);
+    if (!list.length) return;
+    const doneCount = list.filter(task => isDone(task, data, cfg)).length;
+    html += '<section class="section"><div class="sec-head"><span>' + part.icon + '</span>' +
+      '<h3>' + t(part.id) + '</h3><span class="count">' + doneCount + '/' + list.length + '</span></div>' +
+      '<div class="list">';
+    list.forEach(task => { html += task.type === 'screen' ? screenRow(task, data, cfg) : taskRow(task, data, cfg); });
+    html += '</div></section>';
+  });
+
+  view.innerHTML = html;
+  wireKid(kidId);
+}
+
+function heroMsg(s) {
+  if (s.pct === 100) return t('allDone');
+  if (s.pct >= 60) return t('almost');
+  if (s.pct > 0) return t('goodStart', s.total - s.done);
+  return t('nothingYet');
+}
+
+function ring(pct, color) {
+  const r = 32, c = 2 * Math.PI * r;
+  return '<div class="ring"><svg width="76" height="76" viewBox="0 0 76 76">' +
+    '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="var(--ring-track)" stroke-width="8"/>' +
+    '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="8" stroke-linecap="round" ' +
+    'stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) + '"/>' +
+    '</svg><div class="val">' + pct + '%</div></div>';
+}
+
+function taskRow(task, data, cfg) {
+  const done = !!data.done[task.id];
+  const label = taskLabel(task);
+  let extra = '';
+  if (task.type === 'time') {
+    const val = data.times[task.id] || '';
+    const ok = val ? (val <= cfg.schoolTime) : null;
+    extra = '<input type="time" data-time="' + task.id + '" value="' + val + '">' +
+      (ok === true ? '<span class="tag good">' + t('onTime') + '</span>' : '') +
+      (ok === false ? '<span class="tag bad">' + t('late') + '</span>' : '');
+  }
+  const noteText = taskNote(task) || (task.type === 'time' ? t('target', cfg.schoolTime) : '');
+  const note = noteText ? '<small>' + esc(noteText) + '</small>' : '';
+  const interactive = !readOnly();
+  return '<div class="task' + (done ? ' done' : '') + (interactive ? '' : ' locked') + '" data-task="' + task.id + '"' +
+    (interactive ? ' role="checkbox" tabindex="0"' : ' role="img"') +
+    ' aria-checked="' + done + '" aria-label="' + esc(label) + '">' +
+    '<div class="box">' + (done ? '✓' : '') + '</div>' +
+    '<span class="t-icon">' + task.icon + '</span>' +
+    '<span class="label">' + esc(label) + note + '</span>' + extra + '</div>';
+}
+
+function screenRow(task, data, cfg) {
+  const used = data.screen;
+  const pct = used === null ? 0 : Math.min(100, Math.round((used / cfg.screenLimit) * 100));
+  const over = used !== null && used > cfg.screenLimit;
+  return '<div class="screenrow"><div class="top">' +
+    '<span class="t-icon">📱</span>' +
+    '<span class="label">' + esc(taskLabel(task)) + '<small>' + t('limit', fmtMins(cfg.screenLimit)) + '</small></span>' +
+    (readOnly() ? '<span class="amount">' + fmtMins(used) + '</span>' :
+      '<div class="stepper">' +
+      '<button class="step" data-screen="-15" aria-label="-15">−</button>' +
+      '<span class="amount">' + fmtMins(used) + '</span>' +
+      '<button class="step" data-screen="15" aria-label="+15">+</button>' +
+      '</div>') + '</div>' +
+    '<div class="bar' + (over ? ' over' : '') + '"><span style="width:' + pct + '%"></span></div></div>';
+}
+
+function wireKid(kidId) {
+  if (readOnly()) return;          /* a parent's view is a window, not a form */
+  const data = dayData(currentDate)[kidId];
+
+  view.querySelectorAll('[data-task]').forEach(el => {
+    el.addEventListener('keydown', ev => {
+      if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); el.click(); }
+    });
+    el.addEventListener('click', ev => {
+      if (ev.target.tagName === 'INPUT') return;
+      data.done[el.dataset.task] = !data.done[el.dataset.task];
+      touch(data);
+      const now = scoreOf(kidId, currentDate).pct;
+      render();
+      if (now === 100) celebrate();
+    });
+  });
+
+  view.querySelectorAll('input[data-time]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      data.times[inp.dataset.time] = inp.value;
+      if (inp.value) data.done[inp.dataset.time] = true;
+      touch(data);
+      render();
+    });
+  });
+
+  view.querySelectorAll('[data-screen]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cur = data.screen === null ? 0 : data.screen;
+      data.screen = Math.max(0, Math.min(600, cur + Number(btn.dataset.screen)));
+      touch(data);
+      render();
+    });
+  });
+}
+
+/* ---------------- parents view ---------------- */
+
+function renderParents() {
+  document.documentElement.style.setProperty('--accent', 'var(--parents)');
+  document.documentElement.style.setProperty('--accent-soft', 'var(--parents-soft)');
+
+  const stamp = store.updatedAt
+    ? t('updatedBy', new Date(store.updatedAt).toLocaleString(locale(),
+        { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        store.updatedBy ? kidName(store.updatedBy) : '-')
+    : t('publishNever');
+
+  let html = '<section class="pcard"><h3>📅 ' + prettyDate(currentDate) + '</h3>' + '<p class="stamp">' + esc(stamp) + '</p><div class="statrow">';
+  KID_IDS.forEach(k => {
+    const cfg = store.settings.kids[k];
+    const s = scoreOf(k, currentDate);
+    html += '<div class="stat"><b style="color:' + cfg.color + '">' + s.done + '/' + s.total + '</b>' +
+      '<span>' + cfg.emoji + ' ' + esc(kidName(k)) + ' · 📱 ' + fmtMins(dayData(currentDate)[k].screen) + '</span></div>';
+  });
+  html += '</div></section>';
+
+  const days = [];
+  for (let i = 6; i >= 0; i--) days.push(shiftDate(todayKey(), -i));
+
+  html += '<section class="pcard"><h3>' + t('last7') + '</h3><div class="gridwrap"><table class="grid"><tr><th></th>';
+  days.forEach(k => {
+    html += '<th>' + dateFromKey(k).toLocaleDateString(locale(), { weekday: 'narrow' }) + '</th>';
+  });
+  html += '</tr>';
+  KID_IDS.forEach(k => {
+    html += '<tr><td class="name">' + store.settings.kids[k].emoji + ' ' + esc(kidName(k)) + '</td>';
+    days.forEach(dk => {
+      const has = !!store.days[dk];
+      const s = scoreOf(k, dk);
+      const cls = !has || s.done === 0 ? 'none' : (s.pct === 100 ? 'full' : 'part');
+      html += '<td><span class="dot ' + cls + '">' + (has && s.done ? s.done : '·') + '</span></td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table></div><div class="legend">' +
+    '<span><i style="background:var(--ok-soft)"></i>' + t('legendFull') + '</span>' +
+    '<span><i style="background:var(--part-soft)"></i>' + t('legendPart') + '</span>' +
+    '<span><i style="background:var(--none-soft)"></i>' + t('legendNone') + '</span></div></section>';
+
+  html += '<section class="pcard"><h3>' + t('streaks') + '</h3><div class="statrow">';
+  KID_IDS.forEach(k => {
+    html += '<div class="stat"><b>' + streakOf(k) + '</b><span>' + esc(kidName(k)) + ' — ' + t('perfectDays') + '</span></div>';
+  });
+  html += '</div></section>';
+
+  view.innerHTML = html;
+}
+
+/* ---------------- report ---------------- */
+
+function buildReport() {
+  const nice = dateFromKey(currentDate).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  let out = t('reportHead', nice) + '\n';
+
+  KID_IDS.forEach(kidId => {
+    const cfg = store.settings.kids[kidId];
+    const data = dayData(currentDate)[kidId];
+    const s = scoreOf(kidId, currentDate);
+    out += '\n' + cfg.emoji + ' ' + kidName(kidId) + ' — ' + s.done + '/' + s.total +
+           (s.pct === 100 ? t('perfectDay') : '') + '\n';
+
+    tasksFor(kidId).forEach(task => {
+      if (task.type === 'screen') {
+        const ok = data.screen !== null && data.screen <= cfg.screenLimit;
+        out += (data.screen === null ? '⬜' : (ok ? '✅' : '❌')) + ' ' +
+               t('screenLine', fmtMins(data.screen), fmtMins(cfg.screenLimit)) + '\n';
+      } else if (task.type === 'time') {
+        const time = data.times[task.id];
+        const mark = isDone(task, data, cfg) ? '✅' : (data.done[task.id] ? '⚠️' : '⬜');
+        out += mark + ' ' + (time ? t('leftAt', time) : t('leftForSchool')) +
+               (time ? (time <= cfg.schoolTime ? t('onTimeParen') : t('lateTarget', cfg.schoolTime)) : '') + '\n';
+      } else {
+        out += (data.done[task.id] ? '✅' : '⬜') + ' ' + taskLabel(task) + ' (' + t(task.part) + ')\n';
+      }
+    });
+  });
+
+  return out + t('reportFoot');
+}
+
+function openReport() {
+  document.getElementById('reportText').textContent = buildReport();
+  updatePublishUI();
+  document.getElementById('reportSheet').hidden = false;
+}
+
+/* ---------------- settings ---------------- */
+
+function openSettings() {
+  const s = store.settings;
+  let html = '';
+  KID_IDS.forEach(k => {
+    const c = s.kids[k];
+    html += '<div class="group"><h4>' + c.emoji + ' ' + esc(kidName(k)) + '</h4>' +
+      field(k + '_name', t('fName'), 'text', kidName(k)) +
+      field(k + '_emoji', t('fEmoji'), 'text', c.emoji) +
+      field(k + '_school', t('fSchool'), 'time', c.schoolTime) +
+      field(k + '_screen', t('fScreen'), 'number', c.screenLimit) +
+      '</div>';
+  });
+  html += '<div class="field"><label for="p_phone">' + t('fPhone') + '</label>' +
+    '<input id="p_phone" type="tel" dir="ltr" value="' + esc(s.parentPhone) + '" placeholder="+972501234567">' +
+    '<small>' + t('fPhoneHint') + '</small></div>';
+  html += '<div class="field"><label for="p_mail">' + t('fMail') + '</label>' +
+    '<input id="p_mail" type="email" dir="ltr" value="' + esc(s.parentEmail) + '" placeholder="mom@example.com"></div>';
+
+  document.getElementById('settingsBody').innerHTML = html;
+  document.getElementById('settingsSheet').hidden = false;
+}
+
+/* ---------------- sharing by link ---------------- */
+
+/* On a plain website (GitHub Pages) there is no publish capability, so the
+   day travels inside the link itself: compressed, base64url, in the hash.
+   Anyone can open it on any phone with no account. */
+
+function shareableState() {
+  /* only the last week travels — keeps the link short */
+  const days = {};
+  for (let i = 0; i < 7; i++) {
+    const k = shiftDate(todayKey(), -i);
+    if (store.days[k]) days[k] = store.days[k];
+  }
+  return { days, tasks: store.tasks, settings: store.settings,
+           updatedAt: store.updatedAt, updatedBy: store.updatedBy };
+}
+
+function bytesToB64url(bytes) {
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlToBytes(str) {
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function encodeState() {
+  const json = JSON.stringify(shareableState());
+  const raw = new TextEncoder().encode(json);
+  if (typeof CompressionStream === 'undefined') return 'u' + bytesToB64url(raw);
+  const cs = new CompressionStream('deflate-raw');
+  const packed = new Uint8Array(await new Response(
+    new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer());
+  return 'z' + bytesToB64url(packed);
+}
+
+async function decodeState(payload) {
+  const bytes = b64urlToBytes(payload.slice(1));
+  if (payload[0] === 'u') return JSON.parse(new TextDecoder().decode(bytes));
+  const ds = new DecompressionStream('deflate-raw');
+  const raw = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+
+async function buildShareLink() {
+  /* Stamp it before encoding, so the parents' copy says when it was sent. */
+  if (prefs.me !== 'parents') {
+    store.updatedAt = new Date().toISOString();
+    store.updatedBy = prefs.me || 'ariel';
+    save();
+  }
+  const base = location.origin + location.pathname;
+  return base + '#d=' + await encodeState();
+}
+
+/* A link opened by a parent carries newer records; the usual merge wins. */
+async function applyIncomingLink() {
+  const hash = location.hash || '';
+  if (hash.indexOf('#d=') !== 0) return false;
+  try {
+    const incoming = await decodeState(hash.slice(3));
+    if (incoming.tasks) store.tasks = incoming.tasks;
+    if (incoming.settings) store.settings = mergeSettings(incoming.settings);
+    if (incoming.updatedAt) { store.updatedAt = incoming.updatedAt; store.updatedBy = incoming.updatedBy; }
+    Object.keys(incoming.days || {}).forEach(dk => {
+      if (!store.days[dk]) store.days[dk] = {};
+      KID_IDS.forEach(k => {
+        const rec = incoming.days[dk][k];
+        if (!rec) return;
+        const have = store.days[dk][k];
+        if (!have || (rec.ts || 0) > (have.ts || 0)) store.days[dk][k] = rec;
+      });
+    });
+    save();
+    history.replaceState(null, '', location.origin + location.pathname);
+    if (!prefs.me) { prefs.me = 'parents'; currentTab = 'parents'; savePrefs(); }
+    render();
+    showBanner(t('gotUpdate'));
+    return true;
+  } catch (e) {
+    showBanner(t('badLink'));
+    return false;
+  }
+}
+
+/* ---------------- task editor ---------------- */
+
+let editingId = null;   /* task being edited, 'new' while adding, null when listing */
+
+function openTasks() {
+  editingId = null;
+  renderTasks();
+  document.getElementById('tasksSheet').hidden = false;
+}
+
+function renderTasks() {
+  const body = document.getElementById('tasksBody');
+  body.innerHTML = editingId ? taskFormHtml() : taskListHtml();
+  editingId ? wireTaskForm() : wireTaskList();
+}
+
+function taskListHtml() {
+  let html = '<div class="tasks-top">' +
+    '<button class="btn btn-primary big" id="addTask">' + t('addTask') + '</button>' +
+    '<p class="hint">' + t('tasksHint') + '</p></div>';
+  PARTS.forEach(part => {
+    const list = store.tasks.filter(x => x.part === part.id);
+    if (!list.length) return;
+    html += '<div class="sec-head"><span>' + part.icon + '</span><h3>' + t(part.id) + '</h3></div><div class="list">';
+    list.forEach(task => {
+      const who = task.kids.map(k => store.settings.kids[k].emoji).join(' ');
+      html += '<div class="trow">' +
+        '<span class="t-icon">' + task.icon + '</span>' +
+        '<span class="label">' + esc(taskLabel(task)) +
+        '<small>' + who + (task.type ? ' \u00b7 ' + t('fixedKind') : '') + '</small></span>' +
+        '<button class="mini-btn" data-edit="' + task.id + '" title="' + t('edit') + '">\u270f\ufe0f</button>' +
+        '<button class="mini-btn" data-del="' + task.id + '" title="' + t('deleteTask') + '">\u{1F5D1}\ufe0f</button>' +
+        '</div>';
+    });
+    html += '</div>';
+  });
+  return html;
+}
+
+function taskFormHtml() {
+  const task = editingId === 'new'
+    ? { id: '', icon: '\u2b50', part: 'morning', kids: KID_IDS.slice() }
+    : store.tasks.filter(x => x.id === editingId)[0];
+
+  let kids = '';
+  KID_IDS.forEach(k => {
+    kids += '<label class="pick"><input type="checkbox" data-kid="' + k + '"' +
+      (task.kids.indexOf(k) !== -1 ? ' checked' : '') + '>' +
+      '<span>' + store.settings.kids[k].emoji + ' ' + esc(kidName(k)) + '</span></label>';
+  });
+
+  let parts = '';
+  PARTS.forEach(part => {
+    parts += '<label class="pick"><input type="radio" name="part" value="' + part.id + '"' +
+      (task.part === part.id ? ' checked' : '') + '>' +
+      '<span>' + part.icon + ' ' + t(part.id) + '</span></label>';
+  });
+
+  return '<div class="settings">' +
+    '<div class="field"><label for="tf_label">' + t('fTaskLabel') + '</label>' +
+    '<input id="tf_label" type="text" value="' + esc(task.id ? taskLabel(task) : '') + '"></div>' +
+    '<div class="field"><label for="tf_icon">' + t('fTaskIcon') + '</label>' +
+    '<input id="tf_icon" type="text" value="' + esc(task.icon) + '"></div>' +
+    '<div class="field"><label>' + t('fTaskPart') + '</label><div class="picks">' + parts + '</div></div>' +
+    '<div class="field"><label>' + t('fTaskKids') + '</label><div class="picks">' + kids + '</div></div>' +
+    '</div>' +
+    '<div class="sheet-actions">' +
+    '<button class="btn btn-primary" id="tf_save">' + t('save') + '</button>' +
+    '<button class="btn" id="tf_cancel">' + t('cancel') + '</button></div>';
+}
+
+function wireTaskList() {
+  const body = document.getElementById('tasksBody');
+  body.querySelectorAll('[data-edit]').forEach(b => {
+    b.onclick = () => { editingId = b.dataset.edit; renderTasks(); };
+  });
+  body.querySelectorAll('[data-del]').forEach(b => {
+    b.onclick = () => {
+      const task = store.tasks.filter(x => x.id === b.dataset.del)[0];
+      if (!confirm(t('confirmDelete', taskLabel(task)))) return;
+      store.tasks = store.tasks.filter(x => x.id !== task.id);
+      stampTasks();
+      renderTasks();
+      render();
+    };
+  });
+  document.getElementById('addTask').onclick = () => { editingId = 'new'; renderTasks(); };
+}
+
+function wireTaskForm() {
+  document.getElementById('tf_cancel').onclick = () => { editingId = null; renderTasks(); };
+  document.getElementById('tf_save').onclick = () => {
+    const label = document.getElementById('tf_label').value.trim();
+    const icon = document.getElementById('tf_icon').value.trim() || '\u2b50';
+    const part = document.querySelector('input[name=part]:checked').value;
+    const kids = KID_IDS.filter(k => document.querySelector('[data-kid="' + k + '"]').checked);
+    if (!label || !kids.length) return;
+
+    if (editingId === 'new') {
+      store.tasks.push({ id: 'custom_' + Date.now().toString(36), label, icon, part, kids });
+    } else {
+      const task = store.tasks.filter(x => x.id === editingId)[0];
+      task.label = label;      /* own wording from here on, translation dropped */
+      delete task.key;
+      delete task.noteKey;
+      task.icon = icon;
+      task.part = part;
+      task.kids = kids;
+    }
+    stampTasks();
+    editingId = null;
+    renderTasks();
+    render();
+  };
+}
+
+/* Task edits travel to the parents with the next update, same as ticks. */
+function stampTasks() {
+  prefs.localTs = Date.now();
+  savePrefs();
+  save();
+}
+
+/* ---------------- who are you ---------------- */
+
+function openWho(firstRun) {
+  const body = document.getElementById('whoBody');
+  body.innerHTML = '';
+
+  KID_IDS.concat('parents').forEach(id => {
+    const cfg = id === 'parents' ? null : store.settings.kids[id];
+    const b = document.createElement('button');
+    b.className = 'who-btn' + (prefs.me === id ? ' on' : '');
+    b.style.setProperty('--tabc', cfg ? cfg.color : 'var(--parents)');
+    b.innerHTML = '<span class="who-em">' + (cfg ? cfg.emoji : '👨‍👩‍👦') + '</span>' +
+                  '<span>' + esc(cfg ? kidName(id) : t('parents')) + '</span>';
+    b.onclick = () => {
+      prefs.me = id;
+      savePrefs();
+      currentTab = id === 'parents' ? 'parents' : id;
+      document.getElementById('whoSheet').hidden = true;
+      render();
+    };
+    body.appendChild(b);
+  });
+
+  /* On first run there is no earlier choice to fall back to. */
+  document.getElementById('whoClose').hidden = !!firstRun;
+  document.getElementById('whoSheet').hidden = false;
+}
+
+function field(id, label, type, val) {
+  return '<div class="field"><label for="' + id + '">' + label + '</label>' +
+    '<input id="' + id + '" type="' + type + '" value="' + esc(String(val)) + '"></div>';
+}
+
+function saveSettings() {
+  const g = id => document.getElementById(id).value;
+  KID_IDS.forEach(k => {
+    const c = store.settings.kids[k];
+    const typed = g(k + '_name').trim();
+    if (typed) { if (isHe()) c.nameHe = typed; else c.name = typed; }
+    c.emoji = g(k + '_emoji').trim() || c.emoji;
+    c.schoolTime = g(k + '_school') || c.schoolTime;
+    const lim = parseInt(g(k + '_screen'), 10);
+    if (!isNaN(lim) && lim > 0) c.screenLimit = lim;
+  });
+  store.settings.parentPhone = g('p_phone').trim();
+  store.settings.parentEmail = g('p_mail').trim();
+  save();
+  document.getElementById('settingsSheet').hidden = true;
+  render();
+}
+
+/* ---------------- confetti ---------------- */
+
+const cvs = document.getElementById('confetti');
+const ctx = cvs.getContext('2d');
+let bits = [], raf = null;
+
+function celebrate() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  cvs.width = innerWidth; cvs.height = innerHeight;
+  const colors = ['#2f7cf6', '#f0731a', '#18a86b', '#f4c025', '#6d5df6', '#e0466f'];
+  for (let i = 0; i < 90; i++) {
+    bits.push({
+      x: innerWidth / 2 + (Math.random() - .5) * 160, y: innerHeight * .35,
+      vx: (Math.random() - .5) * 9, vy: -6 - Math.random() * 8,
+      s: 5 + Math.random() * 6, c: colors[(Math.random() * colors.length) | 0],
+      r: Math.random() * 6, vr: (Math.random() - .5) * .35
+    });
+  }
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+
+function tick() {
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  bits = bits.filter(b => b.y < cvs.height + 40);
+  bits.forEach(b => {
+    b.vy += .32; b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vx *= .995;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r);
+    ctx.fillStyle = b.c; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s * .6);
+    ctx.restore();
+  });
+  raf = bits.length ? requestAnimationFrame(tick) : (ctx.clearRect(0, 0, cvs.width, cvs.height), null);
+}
+
+/* ---------------- misc ---------------- */
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1800);
+}
+
+/* ---------------- events ---------------- */
+
+document.getElementById('prevDay').onclick = () => { currentDate = shiftDate(currentDate, -1); render(); };
+document.getElementById('nextDay').onclick = () => {
+  if (currentDate < todayKey()) { currentDate = shiftDate(currentDate, 1); render(); }
+};
+document.getElementById('dateLabel').onclick = () => { currentDate = todayKey(); render(); };
+document.getElementById('settingsBtn').onclick = openSettings;
+document.getElementById('whoBtn').onclick = () => openWho(false);
+document.getElementById('manageTasks').onclick = openTasks;
+document.getElementById('publishBtn').onclick = publishToParents;
+
+document.getElementById('linkBtn').onclick = async () => {
+  const url = await buildShareLink();
+  const phone = store.settings.parentPhone.replace(/[^\d+]/g, '').replace(/^\+/, '');
+  const text = buildReport() + '\n\n' + url;
+  if (phone || confirm(t('shareLinkHint'))) {
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
+  }
+  try { await navigator.clipboard.writeText(url); toast(t('linkCopied')); } catch (e) {}
+};
+document.getElementById('saveSettings').onclick = saveSettings;
+document.getElementById('reportBtn').onclick = openReport;
+
+document.getElementById('langBtn').onclick = () => {
+  prefs.lang = isHe() ? 'en' : 'he';
+  savePrefs();
+  render();
+};
+
+document.getElementById('themeBtn').onclick = () => {
+  prefs.theme = THEMES[(THEMES.indexOf(prefs.theme) + 1) % THEMES.length];
+  savePrefs();
+  render();
+};
+
+document.querySelectorAll('[data-close]').forEach(b => {
+  b.onclick = () => { b.closest('.sheet-wrap').hidden = true; };
+});
+document.querySelectorAll('.sheet-wrap').forEach(w => {
+  w.addEventListener('click', e => { if (e.target === w) w.hidden = true; });
+});
+
+document.getElementById('copyBtn').onclick = async () => {
+  const text = buildReport();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  toast(t('copied'));
+};
+
+document.getElementById('waBtn').onclick = () => {
+  const phone = store.settings.parentPhone.replace(/[^\d+]/g, '').replace(/^\+/, '');
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(buildReport()), '_blank');
+};
+
+document.getElementById('mailBtn').onclick = () => {
+  window.location.href = 'mailto:' + encodeURIComponent(store.settings.parentEmail) +
+    '?subject=' + encodeURIComponent(t('appTitle') + ' — ' + prettyDate(currentDate)) +
+    '&body=' + encodeURIComponent(buildReport());
+};
+
+/* Any uncaught error shows on screen instead of silently freezing the app. */
+window.addEventListener('error', ev => showBanner(t('crashed', ev.message)));
+
+/* test hook for automated checks */
+window.__dc = { store, prefs, render, scoreOf, buildReport, fullDoc, openWho, buildShareLink, encodeState, decodeState, setDate: k => { currentDate = k; render(); } };
+
+render();
+save();                      /* confirm storage works now, not on the first tap */
+applyIncomingLink().then(handled => { if (!handled && !prefs.me) openWho(true); });
+connectArtifact();           /* resolves later, or never when offline */
+
+</script>
+</body>
+</html>
