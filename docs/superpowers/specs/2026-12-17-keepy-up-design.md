@@ -120,3 +120,24 @@ it ("not that difficult … do it better"), so no more questions.
 - Controls, levels, coins, missions and saves stay as they are.
 - He turns round when you drag his foot past him, so the whole field is usable on a narrow phone screen.
 - Targets and blocks are drawn in front of him so they are never hidden.
+
+## v4: the player faces you (2026-12-17)
+
+**Why:** the user liked the whole player but wants the camera in front of him ("like the player is in
+front of you"), the game a little harder, and better physics.
+
+**Decisions (our calls)**
+- Front view: the player faces the camera, centred; the ball moves in a plane about 45 cm in front of
+  him. Legs are solved in 3D (knee bends toward the camera) and drawn projected, so a raised thigh
+  foreshortens like a real one.
+- Two-footed: the foot on the ball's side juggles (his right foot on your left, his left foot on your
+  right). Feet switch when you push the foot across his middle; he hops sideways only past either foot's reach.
+- The foot reaches from the grass up to just above knee height, as a real juggling foot does.
+- The ball bounces off the boot, the raised knee and the top of the head (from above only, since it is in
+  front of him).
+- Physics: spin-aware friction at every contact (a hollow ball, so spin and roll trade off properly),
+  the Magnus effect (spin curves the ball), and air drag that grows with speed. Moving the foot sideways
+  tilts the boot the same way, so the ball goes where you move.
+- A little harder: narrower boot contact (80 wide, was 102), gravity 2750 (was 2600), softer foot bounce
+  (0.5, was 0.55), and the minimum "pop" is smaller (900, was 1000) and needs a deliberate upward kick.
+- Everything else (levels, shop, missions, saves) stays.
