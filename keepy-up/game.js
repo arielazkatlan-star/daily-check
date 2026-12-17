@@ -21,7 +21,7 @@
     target: { x: 250, y: 640 },
     body: KU.newBody(250),
     rest: { x: 280, y: 880, z: 0 },
-    pose: null, prevParts: null,
+    pose: null,
     fvx: 0,
     tracker: new KU.TrickTracker(),
     popups: [], parts: [], flakes: [],
@@ -124,7 +124,6 @@
     G.foot.z = KU.zOf(G.foot.y);
     placeRest(1);
     G.pose = KU.pose(G.body, G.foot, G.rest);
-    G.prevParts = null;
   }
   // Stands him in the middle with his right foot (your left) ready.
   function placePlayer(cx) {
@@ -223,7 +222,7 @@
     r.touches++;
     r.score++;
     const mult = KU.trickMult(r.touches);
-    const got = G.tracker.touch(hit.part);
+    const got = G.tracker.touch();
     got.forEach((t, i) => {
       const pts = t.pts * mult;
       r.score += pts;
@@ -338,11 +337,8 @@
     KU.reachFoot(f, G.body);
     f.z += (KU.zOf(f.y) - f.z) * (1 - Math.exp(-dt * 12));
     placeRest(1 - Math.exp(-dt * 14));
-    G.prevParts = G.pose && !switched ? G.pose.parts : null;
     G.pose = KU.pose(G.body, f, G.rest);
   }
-  const bodyFrom = () => G.prevParts;
-  const bodyTo = () => G.pose.parts;
 
   function update(dt) {
     G.time += dt;
@@ -362,7 +358,7 @@
       b.x = KU.clamp(b.x, b.r, world.w - b.r);
       return;
     }
-    const res = KU.stepFrame(b, G.prevFoot, G.foot, dt, world, eachSub, bodyFrom(), bodyTo());
+    const res = KU.stepFrame(b, G.prevFoot, G.foot, dt, world, eachSub);
     if (!r.over) {
       G.tracker.sample(G.foot, b);
       for (const h of res.hits) {
@@ -386,7 +382,7 @@
     // Read where the ball will come down to foot height and move the foot there
     // calmly, a little off centre so the kick nudges the ball back toward the middle.
     const fall = Math.max(0, base - KU.C.FOOT_R - b.r - b.y);
-    const tl = (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * g * fall))) / g;
+    const tl = (-b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * g * fall))) / g; // time to fall that far
     const land = KU.clamp(b.x + b.vx * tl, b.r, world.w - b.r);
     const want = land - KU.clamp((world.w / 2 - land) * 0.3, -16, 16);
     const coming = b.vy > 0 && b.y > base - 300;
@@ -394,7 +390,7 @@
     G.target.y = base - (b.vy > 0 && b.y > base - 200 ? 70 : 0);
     clampFoot(G.target);
     moveFoot(dt);
-    KU.stepFrame(b, G.prevFoot, G.foot, dt, world, null, bodyFrom(), bodyTo());
+    KU.stepFrame(b, G.prevFoot, G.foot, dt, world, null);
     G.tracker.reset();
     if (b.y + b.r >= world.ground - 1 || b.y < -400) resetDemo();
   }
@@ -893,25 +889,30 @@
     g.restore();
   }
 
+  // Nearer you looks bigger: a knee or shin that comes forward grows a little.
+  const near = z => 1 + Math.min(Math.max(z || 0, 0), 300) * 0.0011;
+
   function drawLegFront(g, L, kit, skin, sh, dim, bootK) {
     const f = c => (dim ? shade(c, -dim) : c);
     const { hip, knee, ankle: ank, foot } = L;
+    const kn = near(knee.z), an = Math.min(near(ank.z), 1.12);
+    const shin = (a, b, w0, w1, color, caps) => // a, b: how far up the shin, ankle 0 … knee 1
+      seg(g, lerpP(ank, knee, a), lerpP(ank, knee, b), w0 * (an + (kn - an) * a), w1 * (an + (kn - an) * b), color, 0, 1, caps);
     // The thigh starts just under the shirt hem; its top is square, hidden in the shorts.
-    seg(g, hip, knee, 30, 20, f(skin), 0.08, 1, [false, true]);
-    seg(g, ank, knee, 11.5, 16.5, f(skin));
-    seg(g, lerpP(ank, knee, 0.35), lerpP(ank, knee, 0.8), 17.5, 17, f(skin), 0, 1, [true, true]);
-    seg(g, ank, knee, 13, 18.5, f(kit.sock), 0, 0.8, [true, false]);
-    seg(g, lerpP(ank, knee, 0.33), lerpP(ank, knee, 0.78), 18.8, 18.6, f(kit.sock), 0, 1, [true, false]);
-    for (const [a, b] of [[0.6, 0.65], [0.69, 0.74]]) seg(g, ank, knee, 13.3, 19, f(kit.stripe), a, b, [false, false]);
-    seg(g, ank, knee, 14.5, 20, f(shade(kit.sock, -0.08)), 0.76, 0.84, [false, false]);
+    seg(g, hip, knee, 30, 20 * kn, f(skin), 0.08, 1, [false, true]);
+    shin(0, 1, 11.5, 16.5, f(skin), [true, true]);
+    shin(0.35, 0.8, 17.5, 17, f(skin), [true, true]);
+    shin(0, 0.8, 13, 17.4, f(kit.sock), [true, false]);
+    shin(0.33, 0.78, 18.8, 18.6, f(kit.sock), [true, false]);
+    for (const [a, b] of [[0.6, 0.65], [0.69, 0.74]]) shin(a, b, 13.3 + 5.7 * a, 13.3 + 5.7 * b, f(kit.stripe), [false, false]);
+    shin(0.76, 0.84, 18.7, 19.1, f(shade(kit.sock, -0.08)), [false, false]);
     // shorts over the top of the thigh
-    seg(g, hip, knee, 36, 31, f(kit.shorts), 0.08, 0.44, [false, false]);
-    seg(g, hip, knee, 36.5, 31.5, f(shade(kit.shorts, -0.22)), 0.4, 0.44, [false, false]);
-    // knee cap
-    dot(g, knee.x, knee.y, 18.5, f(skin));
-    const kg = g.createRadialGradient(knee.x - 6, knee.y - 6, 1, knee.x, knee.y, 20);
-    kg.addColorStop(0, 'rgba(255,255,255,0.18)'); kg.addColorStop(0.7, 'rgba(0,0,0,0)'); kg.addColorStop(1, 'rgba(0,0,0,0.18)');
-    dot(g, knee.x, knee.y, 18.5, kg);
+    seg(g, hip, knee, 36, 31 * kn, f(kit.shorts), 0.08, 0.44, [false, false]);
+    seg(g, hip, knee, 36.5, 31.5 * kn, f(shade(kit.shorts, -0.22)), 0.4, 0.44, [false, false]);
+    // the knee: a soft light on top of the joint, no outline
+    const kr = 17 * kn, kg = g.createRadialGradient(knee.x - 4, knee.y - 9, 1, knee.x, knee.y - 4, kr);
+    kg.addColorStop(0, 'rgba(255,255,255,0.16)'); kg.addColorStop(1, 'rgba(255,255,255,0)');
+    dot(g, knee.x, knee.y - 4, kr, kg);
     drawBootFront(g, foot.x, foot.y, foot.ang, sh, bootK, dim);
   }
 

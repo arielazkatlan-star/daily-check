@@ -379,27 +379,36 @@ test('reachFoot keeps the ankle within the leg', () => {
   assert.ok(foot.x >= hip.x - B.OUT - 1e-6);
 });
 
-test('pose: head over neck over hips, knee part only when the knee is up', () => {
+test('pose: head over neck over hips, and the knee rises with the foot', () => {
   const body = KU.newBody(300);
   const low = KU.pose(body, { x: 262, y: B.LOW, ang: 0 }, { x: 335, y: B.FOOT_REST, z: 0 });
   assert.ok(low.head.y < low.neck.y && low.neck.y < low.base.y);
-  assert.deepEqual(low.parts.map(q => q.kind), ['head']);
   const high = KU.pose(body, { x: 262, y: B.TOP, ang: 0 }, { x: 335, y: B.FOOT_REST, z: 0 });
-  assert.deepEqual(high.parts.map(q => q.kind).sort(), ['head', 'thigh']);
   assert.ok(high.legs.A.knee.y < low.legs.A.knee.y, 'knee rises with the foot');
 });
 
-test('head only bounces a ball coming from above', () => {
-  const head = { kind: 'head', ax: 300, ay: 380, bx: 300, by: 380, r: B.HEAD_R, oneway: true };
-  const still = { ax: 0, ay: 0, bx: 0, by: 0 };
-  const under = KU.makeBall('classic', 300, 380 + B.HEAD_R + r0() - 2);
-  under.vy = -900;
-  assert.equal(KU.collideCapsule(under, head, still), null, 'passes in front of his face');
-  const over = KU.makeBall('classic', 300, 380 - B.HEAD_R - r0() + 2);
-  over.vy = 1200;
-  const hit = KU.collideCapsule(over, head, still);
-  assert.ok(hit && hit.counts && hit.part === 'head');
-  assert.ok(over.vy < 0 && over.vy > -1200);
+test('a raised thigh never points above level, and the knee stays over the foot', () => {
+  const body = KU.newBody(300), hip = KU.hipOf(body, body.side);
+  let last = Infinity;
+  for (let y = B.LOW; y >= B.TOP; y -= 10) {
+    const foot = { x: hip.x - 8, y, ang: 0 };
+    KU.reachFoot(foot, body);
+    foot.z = KU.zOf(foot.y);
+    const P = KU.pose(body, foot, { x: 335, y: B.FOOT_REST, z: 0 }), k = P.legs.A.knee, h = P.legs.A.hip;
+    assert.ok(k.y - B.PERSP * k.z >= h.y - 2, `foot ${y}: knee above his hip`);
+    assert.ok(Math.abs(k.x - h.x) <= 15, `foot ${y}: knee juts ${k.x - h.x} sideways`);
+    assert.ok(k.y <= last + 1e-6, `foot ${y}: knee rises with the foot`);
+    last = k.y;
+  }
+});
+
+test('he does not shuffle while the foot reaches across his middle', () => {
+  const body = KU.newBody(300);
+  const [, inner] = KU.footRange(300, -1);
+  const foot = { x: inner + B.SWITCH / 2, y: 850, ang: 0 }; // past its reach, not yet a switch
+  KU.followBody(body, foot, 1 / 60, W, foot);
+  assert.equal(body.side, -1);
+  assert.equal(body.x, 300);
 });
 
 test('a glancing touch spins the ball and slows its slide', () => {
@@ -437,15 +446,6 @@ test('a slow lift no longer pops the ball', () => {
   const hit = KU.collideFoot(b, foot);
   assert.ok(hit, 'touched');
   assert.ok(b.vy > -KU.C.MIN_KICK * 0.9, `vy ${b.vy}`);
-});
-
-test('header, knee up and chest are tricks; a foot touch is not', () => {
-  const tr = new KU.TrickTracker();
-  assert.deepEqual(tr.touch('head').map(t => t.id), ['head']);
-  assert.deepEqual(tr.touch('thigh').map(t => t.id), ['thigh']);
-  assert.deepEqual(tr.touch('chest').map(t => t.id), ['chest']);
-  assert.deepEqual(tr.touch('foot'), []);
-  assert.deepEqual(tr.touch(), []);
 });
 
 test('every kit dresses the whole player', () => {

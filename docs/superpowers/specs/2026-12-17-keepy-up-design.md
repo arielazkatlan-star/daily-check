@@ -141,3 +141,14 @@ front of you"), the game a little harder, and better physics.
 - A little harder: narrower boot contact (80 wide, was 102), gravity 2750 (was 2600), softer foot bounce
   (0.5, was 0.55), and the minimum "pop" is smaller (900, was 1000) and needs a deliberate upward kick.
 - Everything else (levels, shop, missions, saves) stays.
+
+**Fixes after playing it (2026-12-17):** the user said the physics and the knee felt weird.
+- Only the boot meets the ball. From the front his raised knee sits right above the boot, so it caught
+  most falling balls about 200 px above the foot and threw them sideways; the waiting ball also landed on
+  his head. The ball's plane is in front of him, so neither should touch it: knee and head touches (and
+  their tricks) are gone.
+- The thigh never rises past level: the foot comes forward earlier in the lift and its top is 745 (was 730).
+  The knee bends straight toward you instead of out to the side, nearer parts are drawn a little bigger,
+  and the knee has no outline.
+- He no longer shuffles while the foot reaches across his middle before switching feet.
+- The home-screen demo misjudged where the ball would land (wrong sign in the fall time).

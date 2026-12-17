@@ -97,10 +97,33 @@ try {
     for (let x = 240; x >= 0; x -= 15) { ev('pointermove', x, 720); await wait(25); }
     await wait(400);
     ev('pointerup', 0, 720);
-    return { side0, side1, side2: g.body.side, stayed: Math.abs(x1 - x0) < 1, hopped: g.body.x < x0 - 40 };
+    return { side0, side1, side2: g.body.side, x0, x1, stayed: Math.abs(x1 - x0) < 1, hopped: g.body.x < x0 - 40 };
   });
-  check(feet.side0 === -1 && feet.side1 === 1 && feet.stayed, 'moving the foot across his middle changes feet without a hop');
+  check(feet.side0 === -1 && feet.side1 === 1 && feet.stayed, 'moving the foot across his middle changes feet without a hop' + (feet.side1 === 1 && feet.stayed ? '' : ' ' + JSON.stringify(feet)));
   check(feet.side2 === -1 && feet.hopped, 'moving it far to one side makes him hop that way');
+
+  // The ball travels in front of him, so only the kicking foot meets it: not his
+  // raised knee above that foot, and not his head under the waiting ball.
+  const firstPart = setup => page.evaluate(async setup => {
+    KUdebug.start('endless');
+    await new Promise(r => setTimeout(r, 200));
+    const g = KUdebug.state, orig = KU.stepFrame;
+    let part = null;
+    KU.stepFrame = function (...a) { const res = orig.apply(this, a); if (!part && res.hits.length) part = res.hits[0].part; return res; };
+    if (setup === 'raised') {
+      g.target.x = g.foot.x; g.target.y = 800;
+      await new Promise(r => setTimeout(r, 300));
+      g.ball.x = g.foot.x; g.ball.y = 300;
+    }
+    g.run.started = true;
+    for (let i = 0; i < 100 && !part && !g.run.over; i++) await new Promise(r => setTimeout(r, 16));
+    KU.stepFrame = orig;
+    return part;
+  }, setup);
+  const raised = await firstPart('raised');
+  check(raised === 'foot', `a ball dropped on his raised foot meets the foot (got ${raised})`);
+  const waiting = await firstPart('start');
+  check(waiting === 'foot', `the waiting ball drops onto his foot (got ${waiting})`);
 
   // Resizing mid-run keeps the ball and foot inside the field.
   await page.setViewportSize({ width: 900, height: 500 });
