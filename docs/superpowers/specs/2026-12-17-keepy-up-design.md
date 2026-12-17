@@ -109,10 +109,14 @@ it ("not that difficult … do it better"), so no more questions.
 **Decisions (our calls)**
 - Player about 600 units tall in the 1000-unit field, standing on the ground at 940; ball sizes unchanged,
   so the ball is a little bigger than his head, as in real life.
-- The ball bounces off his foot, shin, thigh, chest and head. Every clean touch counts as a juggle. A
+- The ball bounces off his foot, thigh, chest and head. (The shin was tried and dropped: a ball this size
+  resting on the boot always touched it and got flung sideways; a ball overlapping the shin reads as nearer
+  the camera.) Every clean touch counts as a juggle. A
   header, a knee up and a chest touch are also small tricks (+2, +1, +2). Only a lifting foot or leg gives
   the extra "pop"; the head and chest just bounce, so nothing juggles by itself.
 - The body keeps the ball in front: the foot stays far enough ahead of the hip that the knee never sits
   over the ball's path.
 - Kits now include a shirt (and stripes or hoops for some), so the shop shows the whole player.
 - Controls, levels, coins, missions and saves stay as they are.
+- He turns round when you drag his foot past him, so the whole field is usable on a narrow phone screen.
+- Targets and blocks are drawn in front of him so they are never hidden.

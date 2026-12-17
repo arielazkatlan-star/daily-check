@@ -6,8 +6,8 @@
 
   const C = {
     G: 2600,            // gravity, units/s²
-    FOOT_HALF: 50,      // half length of the shoe's contact capsule
-    FOOT_R: 20,         // capsule radius
+    FOOT_HALF: 36,      // half length of the shoe's contact capsule
+    FOOT_R: 15,         // capsule radius
     E: 0.55,            // ball-foot restitution
     MIN_KICK: 1000,     // upward speed a clean touch always gives
     MAX_UP: 2900,       // fastest upward speed after a kick
@@ -76,32 +76,43 @@
     return ev;
   }
 
-  // Ball against the shoe capsule. Moves the ball out, applies the kick and
-  // returns contact info, or null when they don't touch or are separating.
-  function collideFoot(ball, foot) {
-    const s = footSegment(foot);
-    const dx = s.bx - s.ax, dy = s.by - s.ay;
-    const t = clamp(((ball.x - s.ax) * dx + (ball.y - s.ay) * dy) / (dx * dx + dy * dy), 0, 1);
+  // How each part of the player meets the ball. e = bounciness, lift = share of
+  // MIN_KICK a rising part gives (0: never helps), vmax = fastest the part can hit.
+  const PARTS = {
+    foot: { e: 1, lift: 1, vmax: 1400 },
+    shin: { e: 0.9, lift: 0.85, vmax: 1100 },
+    thigh: { e: 0.9, lift: 0.85, vmax: 1000 },
+    chest: { e: 0.65, lift: 0, vmax: 700 },
+    head: { e: 1.13, lift: 0, vmax: 700 }
+  };
+
+  // Ball against a moving capsule s = {ax, ay, bx, by, r, kind}; v gives the speed of
+  // each end. Moves the ball out, applies the bounce and returns contact info, or
+  // null when they don't touch or are already separating.
+  function collideCapsule(ball, s, v, up) {
+    const kind = s.kind || 'foot', P = PARTS[kind] || PARTS.foot, rad = s.r;
+    const dx = s.bx - s.ax, dy = s.by - s.ay, L2 = dx * dx + dy * dy;
+    const t = L2 > 0 ? clamp(((ball.x - s.ax) * dx + (ball.y - s.ay) * dy) / L2, 0, 1) : 0;
     const cx = s.ax + dx * t, cy = s.ay + dy * t;
     let nx = ball.x - cx, ny = ball.y - cy;
-    const d = Math.hypot(nx, ny), min = ball.r + C.FOOT_R;
+    const d = Math.hypot(nx, ny), min = ball.r + rad;
     if (d >= min) return null;
-    if (d < 1e-6) { nx = Math.sin(foot.ang || 0); ny = -Math.cos(foot.ang || 0); }
+    if (d < 1e-6) { nx = up ? up[0] : 0; ny = up ? up[1] : -1; }
     else { nx /= d; ny /= d; }
     ball.x = cx + nx * min;
     ball.y = cy + ny * min;
 
-    let fvx = foot.vx || 0, fvy = foot.vy || 0;
-    const fs = Math.hypot(fvx, fvy);
-    if (fs > C.FOOT_VMAX) { fvx *= C.FOOT_VMAX / fs; fvy *= C.FOOT_VMAX / fs; }
+    let fvx = v.ax + (v.bx - v.ax) * t, fvy = v.ay + (v.by - v.ay) * t;
+    const fs = Math.hypot(fvx, fvy), vmax = Math.min(P.vmax, C.FOOT_VMAX);
+    if (fs > vmax) { fvx *= vmax / fs; fvy *= vmax / fs; }
     const rvx = ball.vx - fvx, rvy = ball.vy - fvy;
     const vn = rvx * nx + rvy * ny;
     if (vn >= 0) return null;
 
-    const e = C.E * ball.bounce;
+    const e = Math.min(0.95, C.E * P.e * ball.bounce);
     ball.vx -= (1 + e) * vn * nx;
     ball.vy -= (1 + e) * vn * ny;
-    // Friction along the contact: the foot drags the ball a little sideways and spins it.
+    // Friction along the contact: the part drags the ball a little sideways and spins it.
     const tx = -ny, ty = nx;
     const rt = rvx * tx + rvy * ty;
     ball.vx -= 0.2 * rt * tx;
@@ -111,25 +122,38 @@
     const u = t * 2 - 1; // -1 heel … +1 toe
     let lifted = false;
     if (ny < -0.5) {
-      ball.vx += u * 250 * Math.min(1, -vn / 600);
-      // A foot moving up gives at least a small pop; a still foot gives nothing.
-      if (fvy < -C.LIFT && ball.vy > -C.MIN_KICK) { ball.vy = -C.MIN_KICK; lifted = true; }
+      if (kind === 'foot') ball.vx += u * 250 * Math.min(1, -vn / 600);
+      // A part moving up gives at least a small pop; a still one gives nothing.
+      const pop = C.MIN_KICK * P.lift;
+      if (P.lift && fvy < -C.LIFT && ball.vy > -pop) { ball.vy = -pop; lifted = true; }
     }
     if (ball.vy < -C.MAX_UP) ball.vy = -C.MAX_UP;
     ball.vx = clamp(ball.vx, -C.MAX_SIDE, C.MAX_SIDE);
-    return { nx, ny, u, counts: ny < -0.2 && (-vn > C.TOUCH_MIN || lifted), cx, cy };
+    return { nx, ny, u, counts: ny < -0.2 && (-vn > C.TOUCH_MIN || lifted), cx, cy, part: kind };
+  }
+
+  // Ball against the shoe.
+  function collideFoot(ball, foot) {
+    const s = footSegment(foot), vx = foot.vx || 0, vy = foot.vy || 0;
+    s.r = C.FOOT_R; s.kind = 'foot';
+    return collideCapsule(ball, s, { ax: vx, ay: vy, bx: vx, by: vy }, [Math.sin(foot.ang || 0), -Math.cos(foot.ang || 0)]);
   }
 
   // One rendered frame: the foot moves from `from` to `to` ({x,y,ang}) while
   // the ball runs in small substeps, so fast swipes can't skip past it.
-  // `each(ball, h)` runs after every substep (blocks, targets).
-  function stepFrame(ball, from, to, frameDt, world, each) {
+  // partsFrom/partsTo (optional) are the player's body capsules at the start and
+  // end of the frame, in the same order. `each(ball, h)` runs after every substep.
+  function stepFrame(ball, from, to, frameDt, world, each, partsFrom, partsTo) {
     const res = { hits: [], wall: false, ground: false };
     if (frameDt <= 0) return res;
     const n = Math.max(C.SUBSTEPS, Math.ceil(frameDt * C.SUB_HZ));
     const h = frameDt / n;
     const vx = (to.x - from.x) / frameDt, vy = (to.y - from.y) / frameDt;
     const a0 = from.ang || 0, a1 = to.ang || 0;
+    const body = partsFrom && partsTo ? partsTo.map((q, j) => {
+      const p = partsFrom[j] || q;
+      return { p, q, v: { ax: (q.ax - p.ax) / frameDt, ay: (q.ay - p.ay) / frameDt, bx: (q.bx - p.bx) / frameDt, by: (q.by - p.by) / frameDt } };
+    }) : [];
     for (let i = 1; i <= n; i++) {
       const f = i / n;
       const ev = stepBall(ball, h, world);
@@ -138,9 +162,156 @@
       const foot = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f, vx, vy, ang: a0 + (a1 - a0) * f };
       const hit = collideFoot(ball, foot);
       if (hit) res.hits.push(hit);
+      for (const { p, q, v } of body) {
+        const s = { kind: q.kind, r: q.r, ax: p.ax + (q.ax - p.ax) * f, ay: p.ay + (q.ay - p.ay) * f, bx: p.bx + (q.bx - p.bx) * f, by: p.by + (q.by - p.by) * f };
+        const bh = collideCapsule(ball, s, v);
+        if (bh) res.hits.push(bh);
+      }
       if (each) each(ball, h);
     }
     return res;
+  }
+
+  // ---------- the player ----------
+
+  // A footballer about 600 units tall, side on, facing right, standing on the
+  // ground at 940. You move his right foot; the rest of him follows.
+  const BODY = {
+    GROUND: 940,
+    HIP_Y: 615,          // hip joint when standing
+    THIGH: 147, SHIN: 150,
+    ANKLE: [-25.8, -20.4], // ankle in boot coordinates (the boot's centre is the foot)
+    STAND_Y: 903,        // standing ankle height
+    TORSO: 180,          // hip joint to the base of the neck
+    NECK: 18,
+    HEAD_R: 36,
+    CHEST_R: 34,
+    REACH: 0.98,         // share of the straight leg the foot may use
+    STRETCH: 0.78,       // share it must use at least (keeps high kicks straight)
+    KNEE_BACK: 45,       // keep the knee this far behind the ankle, clear of the ball
+    MIN_X: 30,           // the hip never leaves the field by more than this
+    TURN: 40             // how far past that the foot must push before he turns round
+  };
+
+  // dir: 1 faces right, -1 faces left. turnT counts down a turn (drawing only).
+  function newBody(x, dir = 1) { return { x, dir, vx: 0, spd: 0, phase: 0, bob: 0, turnT: 0, fromX: x, cool: 0 }; }
+  function hipOf(body) { return { x: body.x, y: BODY.HIP_Y + body.bob }; }
+  function ankleOf(foot, dir = 1) {
+    const c = Math.cos(foot.ang || 0), s = Math.sin(foot.ang || 0), lx = BODY.ANKLE[0] * dir, ly = BODY.ANKLE[1];
+    return { x: foot.x + lx * c - ly * s, y: foot.y + lx * s + ly * c };
+  }
+
+  // Farthest the ankle may sit in front of the hip at this height.
+  function legReachX(ankleY, hipY) {
+    const R = (BODY.THIGH + BODY.SHIN) * BODY.REACH, dy = ankleY - hipY;
+    return Math.sqrt(Math.max(0, R * R - dy * dy));
+  }
+  // Closest the ankle may come to the hip. Any nearer and the knee would sit over
+  // the ankle, in the ball's way, or fold up into his chest on a high kick.
+  function legMinX(ankleY, hipY) {
+    const sh = Math.sqrt(BODY.SHIN * BODY.SHIN - BODY.KNEE_BACK * BODY.KNEE_BACK);
+    const dk = ankleY - sh - hipY;
+    const knee = BODY.KNEE_BACK + Math.sqrt(Math.max(0, BODY.THIGH * BODY.THIGH - dk * dk));
+    const R = (BODY.THIGH + BODY.SHIN) * BODY.STRETCH, dy = ankleY - hipY;
+    const stretch = Math.sqrt(Math.max(0, R * R - dy * dy));
+    return Math.min(Math.max(knee, stretch), legReachX(ankleY, hipY) - 4);
+  }
+
+  // Two bones from hip to ankle. The knee bends forward (toward +x when the leg
+  // hangs down). An ankle out of reach is pulled in along the same line.
+  function solveLeg(hip, ankle, l1, l2) {
+    let dx = ankle.x - hip.x, dy = ankle.y - hip.y, d = Math.hypot(dx, dy);
+    if (d < 1e-6) { dx = 0; dy = 1; d = 1; }
+    const ux = dx / d, uy = dy / d;
+    const dc = clamp(d, Math.abs(l1 - l2) + 1e-3, l1 + l2);
+    const a = (l1 * l1 - l2 * l2 + dc * dc) / (2 * dc), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const knee = { x: hip.x + ux * a + uy * h, y: hip.y + uy * a - ux * h };
+    const out = dc === d ? { x: ankle.x, y: ankle.y } : { x: hip.x + ux * dc, y: hip.y + uy * dc };
+    return { knee, ankle: out };
+  }
+
+  // Where the hip may stand for this foot when facing dir: [lo, hi].
+  function hipRange(foot, dir) {
+    const a = ankleOf(foot, dir), near = legMinX(a.y, BODY.HIP_Y), far = legReachX(a.y, BODY.HIP_Y);
+    return dir > 0 ? [a.x - far, a.x - near] : [a.x + near, a.x + far];
+  }
+
+  // The player hops along so the foot stays in front of him and within reach.
+  // When the foot crosses to the side behind him and he can't back off any
+  // more, he turns around.
+  function followBody(body, foot, dt, world) {
+    const x0 = body.x, lo = BODY.MIN_X, hi = Math.max(BODY.MIN_X, world.w - BODY.MIN_X);
+    body.cool = Math.max(0, body.cool - dt);
+    body.turnT = Math.max(0, body.turnT - dt);
+    let [a, b] = hipRange(foot, body.dir);
+    const stuck = body.dir > 0 ? b < lo - BODY.TURN : a > hi + BODY.TURN;
+    if (stuck && body.cool <= 0) {
+      const [c, d] = hipRange(foot, -body.dir);
+      if (body.dir > 0 ? c <= hi : d >= lo) {
+        body.dir = -body.dir; body.cool = 0.35; body.turnT = 0.22; body.fromX = x0;
+        a = c; b = d;
+      }
+    }
+    let x = clamp(clamp(body.x, a, b), lo, hi);
+    body.x = x;
+    body.vx = dt > 0 ? (x - x0) / dt : 0;
+    body.spd += (Math.abs(body.vx) - body.spd) * Math.min(1, dt * 10);
+    body.phase += (Math.abs(x - x0) / 80) * Math.PI;
+    body.bob = -Math.abs(Math.sin(body.phase)) * 10 * Math.min(1, body.spd / 250);
+    return body;
+  }
+
+  // Moves the foot so its ankle is reachable from the hip as it stands now.
+  function reachFoot(foot, body) {
+    const hip = hipOf(body), a = ankleOf(foot, body.dir);
+    const R = (BODY.THIGH + BODY.SHIN) * BODY.REACH;
+    let x = a.x, y = a.y;
+    const dx = x - hip.x, dy = y - hip.y, d = Math.hypot(dx, dy);
+    if (d > R) { x = hip.x + (dx / d) * R; y = hip.y + (dy / d) * R; }
+    foot.x += x - a.x; foot.y += y - a.y;
+    return foot;
+  }
+
+  // Where every joint is, and the capsules the ball can hit. A player facing
+  // left is worked out facing right in a mirror, then flipped; `local` keeps
+  // the unflipped pose for drawing.
+  function pose(body, foot) {
+    if (body.dir < 0) {
+      const c = body.x, mx = x => 2 * c - x, mp = q => ({ x: mx(q.x), y: q.y });
+      const L = poseRight({ ...body, vx: -body.vx }, { x: mx(foot.x), y: foot.y, ang: -(foot.ang || 0) });
+      const out = { ...L, local: L, dir: -1, foot: { x: foot.x, y: foot.y, ang: foot.ang || 0 }, up: [-L.up[0], L.up[1]], fwd: [-L.fwd[0], L.fwd[1]] };
+      for (const k of ['hip', 'knee', 'ankle', 'neck', 'head', 'shoulder', 'sHip', 'sKnee', 'sAnkle']) out[k] = mp(L[k]);
+      out.parts = L.parts.map(q => ({ ...q, ax: mx(q.ax), bx: mx(q.bx) }));
+      return out;
+    }
+    const P = poseRight(body, foot);
+    P.local = P; P.dir = 1;
+    return P;
+  }
+  function poseRight(body, foot) {
+    const hip = hipOf(body), ank = ankleOf(foot);
+    const leg = solveLeg(hip, ank, BODY.THIGH, BODY.SHIN);
+    const raise = clamp((BODY.HIP_Y + 150 - ank.y) / 230, 0, 1);
+    const lean = 0.05 + 0.14 * raise - clamp(body.vx * 0.00006, -0.07, 0.07);
+    const ux = -Math.sin(lean), uy = -Math.cos(lean); // up the spine
+    const fx = -uy, fy = ux;                          // forward, square to the spine
+    const at = (u, f) => ({ x: hip.x + ux * u + fx * f, y: hip.y + uy * u + fy * f });
+    const neck = at(BODY.TORSO, 2);
+    const head = at(BODY.TORSO + BODY.NECK + BODY.HEAD_R * 0.8, 6);
+    const shoulder = at(BODY.TORSO - 30, -4);
+    const sHip = { x: hip.x - 8, y: hip.y + 2 };
+    const sAnk = { x: body.x - 14, y: BODY.STAND_Y + body.bob * 0.7 };
+    const support = solveLeg(sHip, sAnk, BODY.THIGH, BODY.SHIN);
+    const c0 = at(58, 2), c1 = at(BODY.TORSO - 34, 2);
+    const parts = [
+      // No shin: a ball that overlaps it is just nearer the camera, and the boot
+      // covers the ankle. The thigh is there for knee ups.
+      { kind: 'thigh', ax: hip.x, ay: hip.y, bx: leg.knee.x, by: leg.knee.y, r: 19 },
+      { kind: 'chest', ax: c0.x, ay: c0.y, bx: c1.x, by: c1.y, r: BODY.CHEST_R },
+      { kind: 'head', ax: head.x, ay: head.y, bx: head.x, by: head.y, r: BODY.HEAD_R }
+    ];
+    return { foot: { x: foot.x, y: foot.y, ang: foot.ang || 0 }, hip, knee: leg.knee, ankle: leg.ankle, lean, raise, up: [ux, uy], fwd: [fx, fy], neck, head, shoulder,
+      sHip, sKnee: support.knee, sAnkle: support.ankle, parts };
   }
 
   // ---------- tricks ----------
@@ -148,7 +319,10 @@
   const TRICKS = {
     atw: { id: 'atw', label: 'Around the world', pts: 5 },
     datw: { id: 'datw', label: 'Double around the world', pts: 15 },
-    sky: { id: 'sky', label: 'Sky kick', pts: 3 }
+    sky: { id: 'sky', label: 'Sky kick', pts: 3 },
+    head: { id: 'head', label: 'Header', pts: 2 },
+    thigh: { id: 'thigh', label: 'Knee up', pts: 1 },
+    chest: { id: 'chest', label: 'Chest', pts: 2 }
   };
   const TURN = Math.PI * 2;
 
@@ -172,8 +346,9 @@
     }
     markSky(ball) { if (ball.y + ball.r < 0) this.sky = true; }
     turns() { return Math.abs(this.sum) / TURN; }
-    touch() {
+    touch(part) {
       const out = [], t = this.turns();
+      if (part && part !== 'foot' && part !== 'shin' && TRICKS[part]) out.push(TRICKS[part]);
       if (t >= 1.85) out.push(TRICKS.datw);
       else if (t >= 0.9) out.push(TRICKS.atw);
       if (this.sky) out.push(TRICKS.sky);
@@ -279,14 +454,14 @@
     { id: 's-galaxy', name: 'Galaxy', price: 2200, color: '#3b2a8f', accent: '#9ef0ff' }
   ];
   const KITS = [
-    { id: 'k-red', name: 'Red', price: 0, sock: '#d92b2b', stripe: '#ffffff', shorts: '#ffffff' },
-    { id: 'k-blue', name: 'Blue', price: 100, sock: '#1f5fd6', stripe: '#ffffff', shorts: '#1f5fd6' },
-    { id: 'k-green', name: 'Green and white', price: 200, sock: '#ffffff', stripe: '#169c4a', shorts: '#169c4a' },
-    { id: 'k-yellow', name: 'Yellow', price: 300, sock: '#ffd21f', stripe: '#1c3f94', shorts: '#1c3f94' },
-    { id: 'k-black', name: 'Black and gold', price: 500, sock: '#151515', stripe: '#e8b923', shorts: '#151515' },
-    { id: 'k-sky', name: 'Sky stripes', price: 700, sock: '#7cc8f5', stripe: '#ffffff', shorts: '#ffffff' },
-    { id: 'k-orange', name: 'Orange', price: 900, sock: '#ff7a00', stripe: '#ffffff', shorts: '#111111' },
-    { id: 'k-violet', name: 'Violet', price: 1100, sock: '#6f3cc4', stripe: '#f3e14b', shorts: '#2a1452' }
+    { id: 'k-red', name: 'Red', price: 0, shirt: '#d42a2a', trim: '#ffffff', shorts: '#ffffff', sock: '#d92b2b', stripe: '#ffffff' },
+    { id: 'k-blue', name: 'Blue', price: 100, shirt: '#1f5fd6', trim: '#ffffff', shorts: '#1f5fd6', sock: '#1f5fd6', stripe: '#ffffff' },
+    { id: 'k-green', name: 'Green and white', price: 200, shirt: '#169c4a', trim: '#ffffff', pattern: 'hoops', alt: '#f4f6f2', shorts: '#ffffff', sock: '#ffffff', stripe: '#169c4a' },
+    { id: 'k-yellow', name: 'Yellow', price: 300, shirt: '#ffd21f', trim: '#1c3f94', shorts: '#1c3f94', sock: '#ffd21f', stripe: '#1c3f94' },
+    { id: 'k-black', name: 'Black and gold', price: 500, shirt: '#18181a', trim: '#e8b923', shorts: '#18181a', sock: '#151515', stripe: '#e8b923' },
+    { id: 'k-sky', name: 'Sky stripes', price: 700, shirt: '#7cc8f5', trim: '#1b2a4a', pattern: 'stripes', alt: '#ffffff', shorts: '#1b2a4a', sock: '#ffffff', stripe: '#7cc8f5' },
+    { id: 'k-orange', name: 'Orange', price: 900, shirt: '#ff7a00', trim: '#111111', shorts: '#111111', sock: '#ff7a00', stripe: '#111111' },
+    { id: 'k-violet', name: 'Violet', price: 1100, shirt: '#6f3cc4', trim: '#f3e14b', shorts: '#2a1452', sock: '#6f3cc4', stripe: '#f3e14b' }
   ];
   const BGS = [
     { id: 'stadium', name: 'Night stadium', price: 0 },
@@ -417,7 +592,8 @@
   const KU = {
     SHOES, KITS, BGS, SKINS, SHOP, MISSIONS, dateKey, dailyMissions, ensureMissions, missionEvent, claimMission,
     defaultSave, loadSave, buy, equip,
-    C, BALLS, findById, makeBall, footSegment, clamp, clampDt, stepBall, collideFoot, stepFrame,
+    C, BALLS, findById, makeBall, footSegment, clamp, clampDt, stepBall, collideFoot, collideCapsule, stepFrame, PARTS,
+    BODY, newBody, hipOf, ankleOf, legReachX, legMinX, solveLeg, followBody, reachFoot, pose,
     TRICKS, TrickTracker, trickMult, LEVELS, levelStars, collideBlock, targetHit, BLOCK_W, BLOCK_H, TARGET_R
   };
 

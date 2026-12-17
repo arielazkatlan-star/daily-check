@@ -321,3 +321,174 @@ test('old saves on the park move to the night stadium and keep the park', () => 
   const s2 = KU.loadSave(JSON.stringify({ v: 2, owned: { bg: ['stadium', 'park'] }, eq: { bg: 'park' } }));
   assert.equal(s2.eq.bg, 'park');
 });
+
+// ---------- v3: the player ----------
+
+const B = KU.BODY;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+test('leg IK keeps bone lengths and bends the knee forward', () => {
+  const hip = { x: 200, y: B.HIP_Y }, ankle = { x: 300, y: 860 };
+  const leg = KU.solveLeg(hip, ankle, B.THIGH, B.SHIN);
+  assert.ok(Math.abs(dist(hip, leg.knee) - B.THIGH) < 1e-6);
+  assert.ok(Math.abs(dist(leg.knee, leg.ankle) - B.SHIN) < 1e-6);
+  assert.ok(dist(leg.ankle, ankle) < 1e-6, 'reachable ankle is kept');
+  // The knee is in front of the line from hip to ankle (the player faces right).
+  const lineX = hip.x + (ankle.x - hip.x) * ((leg.knee.y - hip.y) / (ankle.y - hip.y));
+  assert.ok(leg.knee.x > lineX, `knee ${leg.knee.x} line ${lineX}`);
+});
+
+test('leg IK straightens toward an ankle out of reach', () => {
+  const hip = { x: 200, y: B.HIP_Y }, far = { x: 900, y: B.HIP_Y };
+  const leg = KU.solveLeg(hip, far, B.THIGH, B.SHIN);
+  assert.ok(dist(hip, leg.ankle) <= B.THIGH + B.SHIN + 1e-6);
+  assert.ok(dist(hip, leg.ankle) > (B.THIGH + B.SHIN) * 0.99);
+  assert.ok(Math.abs(leg.ankle.y - B.HIP_Y) < 1e-6, 'points at the target');
+});
+
+test('body hops after a foot that runs ahead', () => {
+  const world = { w: 900, h: 1000, ground: 940 };
+  const body = KU.newBody(150);
+  const foot = { x: 700, y: 800, ang: 0 };
+  KU.followBody(body, foot, 1 / 60, world);
+  const a = KU.ankleOf(foot), reach = KU.legReachX(a.y, B.HIP_Y);
+  assert.ok(a.x - body.x <= reach + 1e-6, 'foot is within reach');
+  assert.ok(body.vx > 0, 'moved right');
+});
+
+test('body steps back when the foot comes under it', () => {
+  const world = { w: 900, h: 1000, ground: 940 };
+  const body = KU.newBody(300);
+  const foot = { x: 320, y: 800, ang: 0 };
+  KU.followBody(body, foot, 1 / 60, world);
+  const a = KU.ankleOf(foot);
+  assert.ok(a.x - body.x >= KU.legMinX(a.y, B.HIP_Y) - 1e-6, 'foot kept in front');
+  assert.ok(body.vx < 0, 'moved left');
+});
+
+test('body stands still for small foot moves', () => {
+  const world = { w: 900, h: 1000, ground: 940 };
+  const foot = { x: 400, y: 800, ang: 0 };
+  const a = KU.ankleOf(foot);
+  const mid = (KU.legMinX(a.y, B.HIP_Y) + KU.legReachX(a.y, B.HIP_Y)) / 2;
+  const body = KU.newBody(a.x - mid);
+  const x0 = body.x;
+  foot.x += 12;
+  KU.followBody(body, foot, 1 / 60, world);
+  assert.equal(body.x, x0);
+});
+
+test('a low foot keeps the knee behind the ball', () => {
+  const world = { w: 900, h: 1000, ground: 940 };
+  for (const y of [600, 700, 800, 880, 915]) {
+    const body = KU.newBody(400);
+    const foot = { x: 420, y, ang: 0 };
+    KU.followBody(body, foot, 1 / 60, world);
+    KU.reachFoot(foot, body);
+    const p = KU.pose(body, foot);
+    // With the foot on the grass the leg is nearly straight, so the knee can only sit a little back.
+    assert.ok(p.knee.x <= p.ankle.x - (y < 900 ? 40 : 5), `y ${y}: knee ${p.knee.x} ankle ${p.ankle.x}`);
+  }
+});
+
+test('pose keeps the boot on the leg', () => {
+  const body = KU.newBody(200);
+  const foot = { x: 380, y: 780, ang: 0.1 };
+  KU.reachFoot(foot, body);
+  const p = KU.pose(body, foot);
+  assert.ok(dist(p.ankle, KU.ankleOf(foot)) < 1e-6);
+  assert.ok(p.head.y < p.neck.y && p.neck.y < p.hip.y, 'head above neck above hip');
+  const kinds = p.parts.map(q => q.kind).sort();
+  assert.deepEqual(kinds, ['chest', 'head', 'thigh']);
+});
+
+test('reachFoot pulls a foot back into reach', () => {
+  const body = KU.newBody(100);
+  const foot = { x: 800, y: 700, ang: 0 };
+  KU.reachFoot(foot, body);
+  const hip = KU.hipOf(body), a = KU.ankleOf(foot);
+  assert.ok(dist(hip, a) <= (B.THIGH + B.SHIN) * B.REACH + 1e-6);
+});
+
+const part = (kind, ax, ay, bx, by, r) => ({ kind, ax, ay, bx, by, r });
+
+test('header bounces with no help and counts', () => {
+  const head = part('head', 250, 400, 250, 400, B.HEAD_R);
+  const b = KU.makeBall('classic', 250, 400 - B.HEAD_R - b0r() + 2);
+  b.vy = 1200;
+  const hit = KU.collideCapsule(b, head, { ax: 0, ay: 0, bx: 0, by: 0 });
+  assert.ok(hit && hit.counts);
+  assert.equal(hit.part, 'head');
+  assert.ok(b.vy < 0 && b.vy > -1200, `vy ${b.vy}`);
+});
+function b0r() { return KU.makeBall('classic', 0, 0).r; }
+
+test('rising thigh pops the ball up', () => {
+  const thigh = part('thigh', 150, 700, 280, 690, 22);
+  const b = KU.makeBall('classic', 250, 692 - 22 - b0r() + 2);
+  b.vy = 200;
+  const hit = KU.collideCapsule(b, thigh, { ax: 0, ay: -100, bx: 0, by: -500 });
+  assert.ok(hit && hit.counts, 'a lift counts');
+  assert.ok(b.vy <= -KU.C.MIN_KICK * 0.8, `vy ${b.vy}`);
+});
+
+test('ball resting on a still head is not a touch', () => {
+  const head = part('head', 250, 400, 250, 400, B.HEAD_R);
+  const b = KU.makeBall('classic', 250, 400 - B.HEAD_R - b0r() + 2);
+  b.vy = 60;
+  const hit = KU.collideCapsule(b, head, { ax: 0, ay: 0, bx: 0, by: 0 });
+  assert.ok(hit);
+  assert.equal(hit.counts, false);
+});
+
+test('stepFrame reports hits on the body', () => {
+  const head = part('head', 250, 400, 250, 400, B.HEAD_R);
+  const b = KU.makeBall('classic', 250, 250);
+  b.vy = 1400;
+  const far = { x: 100, y: 900, ang: 0 };
+  const res = KU.stepFrame(b, far, far, 1 / 10, world, null, [head], [head]);
+  assert.ok(res.hits.some(h => h.part === 'head' && h.counts), JSON.stringify(res.hits));
+  assert.ok(b.vy < 0);
+});
+
+test('header, knee up and chest are tricks; a foot touch is not', () => {
+  const tr = new KU.TrickTracker();
+  assert.deepEqual(tr.touch('head').map(t => t.id), ['head']);
+  assert.deepEqual(tr.touch('thigh').map(t => t.id), ['thigh']);
+  assert.deepEqual(tr.touch('chest').map(t => t.id), ['chest']);
+  assert.deepEqual(tr.touch('foot'), []);
+  assert.deepEqual(tr.touch(), []);
+});
+
+test('every kit dresses the whole player', () => {
+  const hex = /^#[0-9a-f]{6}$/i;
+  for (const k of KU.KITS) {
+    for (const f of ['shirt', 'trim', 'shorts', 'sock', 'stripe']) assert.match(k[f], hex, `${k.id}.${f}`);
+    if (k.pattern) assert.ok(['stripes', 'hoops'].includes(k.pattern) && hex.test(k.alt), k.id);
+  }
+});
+
+test('player turns around when the foot crosses to his left', () => {
+  const world = { w: 462, h: 1000, ground: 940 };
+  const body = KU.newBody(40);
+  assert.equal(body.dir, 1);
+  const foot = { x: 110, y: 760, ang: 0 };
+  KU.followBody(body, foot, 1 / 60, world);
+  assert.equal(body.dir, -1, 'now faces left');
+  const a = KU.ankleOf(foot, -1);
+  assert.ok(body.x - a.x >= KU.legMinX(a.y, B.HIP_Y) - 1e-6, 'foot in front of him again');
+  assert.ok(body.turnT > 0, 'turn animation started');
+});
+
+test('facing left mirrors the pose', () => {
+  const r = KU.newBody(150), l = KU.newBody(350);
+  l.dir = -1;
+  const fr = { x: 330, y: 780, ang: 0.1 }, fl = { x: 170, y: 780, ang: -0.1 };
+  const pr = KU.pose(r, fr), pl = KU.pose(l, fl);
+  for (const k of ['knee', 'ankle', 'head', 'neck', 'sKnee']) {
+    assert.ok(Math.abs((pr[k].x - 150) + (pl[k].x - 350)) < 1e-6, k + ' x mirrored');
+    assert.ok(Math.abs(pr[k].y - pl[k].y) < 1e-6, k + ' y same');
+  }
+  assert.ok(pl.knee.x >= pl.ankle.x - 1, 'knee stays behind the ankle');
+  assert.ok(pl.local, 'drawing gets the facing-right pose');
+});

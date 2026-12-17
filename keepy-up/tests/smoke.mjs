@@ -82,6 +82,23 @@ try {
   });
   check(unlocked, 'a finger lifted off the field does not lock the foot');
 
+  // The player follows his foot: drag it across to his left and he turns round.
+  const turned = await page.evaluate(async () => {
+    KUdebug.start('endless');
+    const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), g = KUdebug.state;
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: 31, pointerType: 'mouse', clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true }));
+    const dir0 = g.body.dir;
+    g.ball.g = 0; // keep the ball up so the run is still live for the next checks
+    ev('pointerdown', 300, 650);
+    for (let x = 300; x >= 0; x -= 20) { ev('pointermove', x, 650); await new Promise(res => setTimeout(res, 30)); }
+    await new Promise(res => setTimeout(res, 400));
+    ev('pointerup', 0, 650);
+    const P = g.pose;
+    return { dir0, dir: g.body.dir, kneeBehind: (P.knee.x - P.ankle.x) * g.body.dir < 0 };
+  });
+  check(turned.dir0 === 1 && turned.dir === -1, 'dragging the foot past him turns the player round');
+  check(turned.kneeBehind, 'his knee stays behind the ball after turning');
+
   // Resizing mid-run keeps the ball and foot inside the field.
   await page.setViewportSize({ width: 900, height: 500 });
   await page.waitForTimeout(300);
