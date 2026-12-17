@@ -71,3 +71,22 @@ easiest to control by hand.
 - 30 handcrafted levels built from four objective types.
 - Ball variants: normal, beach (floaty, big), tennis (small, bouncy), heavy
   (falls fast), and cosmetic ones.
+
+## Visual style v2: realistic (owner's choice after v1 looked bad)
+
+The owner rejected the flat cartoon look and picked "Realistic" over "Bright
+cartoon" and "Clean minimal". Gameplay does not change.
+
+- Ball: drawn as a real sphere. Panel patterns (truncated icosahedron, gores,
+  seams) are rotated in 3D and projected, then lit from the floodlights
+  (diffuse falloff, specular highlight, grass bounce light).
+- Leg: side view of a real juggling pose — boot, shin in a long sock, bent
+  knee, thigh into shorts, hip off screen to the left. Cylindrical shading.
+- Boot: modern football boot profile with soleplate, studs, collar, tongue
+  and laces, lit from above. No brand marks.
+- Fields: night stadium under floodlights is the free default (old saves on
+  the park move to it); park, street court, beach, rooftop and snow are
+  repainted in the same lit, atmospheric style.
+- Interface: broadcast-style condensed type (Saira Condensed + Saira),
+  dark translucent panels, white primary buttons, gold only for coins and
+  stars.
