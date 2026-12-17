@@ -289,12 +289,12 @@
     { id: 'k-violet', name: 'Violet', price: 1100, sock: '#6f3cc4', stripe: '#f3e14b', shorts: '#2a1452' }
   ];
   const BGS = [
-    { id: 'park', name: 'Park', price: 0 },
-    { id: 'street', name: 'Street court', price: 300 },
-    { id: 'beach', name: 'Beach', price: 600 },
-    { id: 'stadium', name: 'Night stadium', price: 1000 },
-    { id: 'rooftop', name: 'Rooftop sunset', price: 1500 },
-    { id: 'snow', name: 'Snow day', price: 2000 }
+    { id: 'stadium', name: 'Night stadium', price: 0 },
+    { id: 'park', name: 'Park at sunset', price: 300 },
+    { id: 'street', name: 'Street court', price: 600 },
+    { id: 'beach', name: 'Beach', price: 900 },
+    { id: 'rooftop', name: 'Rooftop at night', price: 1500 },
+    { id: 'snow', name: 'Snow match', price: 2000 }
   ];
   const SKINS = ['#f6d3b3', '#e8b48c', '#c68856', '#8d5a36', '#5a3822'];
   const SHOP = { ball: BALLS, shoe: SHOES, kit: KITS, bg: BGS };
@@ -364,7 +364,7 @@
       owned[cat] = SHOP[cat].filter(i => i.price === 0).map(i => i.id);
       eq[cat] = owned[cat][0];
     }
-    return { v: 1, coins: 0, best: 0, totalJuggles: 0, runs: 0, owned, eq, skin: 1, levels: {}, set: { sound: true, vibe: true }, missions: { day: '', list: [] } };
+    return { v: 2, coins: 0, best: 0, totalJuggles: 0, runs: 0, owned, eq, skin: 1, levels: {}, set: { sound: true, vibe: true }, missions: { day: '', list: [] } };
   }
 
   const count = v => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0);
@@ -382,6 +382,8 @@
       const want = o.eq && o.eq[cat];
       if (s.owned[cat].includes(want)) s.eq[cat] = want;
     }
+    // Version 1 started everyone on the park; version 2's free default is the stadium.
+    if (!(o.v >= 2) && s.eq.bg === 'park') s.eq.bg = 'stadium';
     if (Number.isInteger(o.skin) && o.skin >= 0 && o.skin < SKINS.length) s.skin = o.skin;
     if (o.levels && typeof o.levels === 'object') {
       for (const l of LEVELS) { const st = o.levels[l.id]; if (Number.isInteger(st) && st >= 1 && st <= 3) s.levels[l.id] = st; }

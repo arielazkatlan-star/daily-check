@@ -309,3 +309,15 @@ test('buy and equip', () => {
 test('level targets and blocks stay clear of the score at the top', () => {
   for (const l of KU.LEVELS) for (const it of l.items || []) assert.ok(it.y >= 0.2 && it.y <= 0.6, `${l.id} y=${it.y}`);
 });
+
+test('night stadium is the free default field', () => {
+  assert.equal(KU.defaultSave().eq.bg, 'stadium');
+});
+
+test('old saves on the park move to the night stadium and keep the park', () => {
+  const s = KU.loadSave(JSON.stringify({ v: 1, coins: 9, owned: { bg: ['park'] }, eq: { bg: 'park' } }));
+  assert.equal(s.eq.bg, 'stadium');
+  assert.ok(s.owned.bg.includes('park') && s.owned.bg.includes('stadium'));
+  const s2 = KU.loadSave(JSON.stringify({ v: 2, owned: { bg: ['stadium', 'park'] }, eq: { bg: 'park' } }));
+  assert.equal(s2.eq.bg, 'park');
+});
