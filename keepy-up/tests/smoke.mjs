@@ -69,6 +69,19 @@ try {
   check(mt.before.x > mt.start.x + 1, 'first finger moves the foot');
   check(mt.after.x === mt.before.x && mt.after.y === mt.before.y, 'second finger is ignored');
 
+  // A finger lifted off the field (missed by the field itself) must not lock the controls.
+  const unlocked = await page.evaluate(() => {
+    KUdebug.start('endless');
+    const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), g = KUdebug.state;
+    const ev = (el, type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true }));
+    ev(cv, 'pointerdown', 21, 100, 600);
+    ev(document.body, 'pointerup', 21, 100, 600);
+    const before = g.target.x;
+    ev(cv, 'pointerdown', 22, 100, 600); ev(cv, 'pointermove', 22, 160, 600); ev(cv, 'pointerup', 22, 160, 600);
+    return g.target.x > before + 1;
+  });
+  check(unlocked, 'a finger lifted off the field does not lock the foot');
+
   // Resizing mid-run keeps the ball and foot inside the field.
   await page.setViewportSize({ width: 900, height: 500 });
   await page.waitForTimeout(300);

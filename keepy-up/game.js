@@ -119,8 +119,10 @@
     e.preventDefault();
   });
   const release = e => { if (G.pointer && G.pointer.id === e.pointerId) G.pointer = null; };
-  cv.addEventListener('pointerup', release);
-  cv.addEventListener('pointercancel', release);
+  // Listen on the window too, so a finger lifted anywhere frees the controls.
+  addEventListener('pointerup', release, true);
+  addEventListener('pointercancel', release, true);
+  cv.addEventListener('lostpointercapture', release);
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
   addEventListener('keydown', e => {
