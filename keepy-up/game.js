@@ -19,7 +19,8 @@
     foot: { x: 250, y: 640, ang: 0 },
     prevFoot: { x: 250, y: 640, ang: 0 },
     target: { x: 250, y: 640 },
-    body: KU.newBody(80),
+    body: KU.newBody(250),
+    rest: { x: 280, y: 880, z: 0 },
     pose: null, prevParts: null,
     fvx: 0,
     tracker: new KU.TrickTracker(),
@@ -89,8 +90,8 @@
     bgCache = null;
     keepInside();
   }
-  // The foot can go from the grass up to a high kick, anywhere across the field.
-  function bounds() { return { x0: 60, x1: world.w - 60, y0: KU.BODY.HIP_Y - 75, y1: world.ground - 20 }; }
+  // The juggling boot goes from the grass to just above knee height, anywhere across.
+  function bounds() { return { x0: 40, x1: world.w - 40, y0: KU.BODY.TOP, y1: KU.BODY.LOW }; }
   function clampFoot(f) { const b = bounds(); f.x = KU.clamp(f.x, b.x0, b.x1); f.y = KU.clamp(f.y, b.y0, b.y1); }
   function keepInside() {
     const b = G.ball;
@@ -99,23 +100,41 @@
     G.body.x = KU.clamp(G.body.x, KU.BODY.MIN_X, Math.max(KU.BODY.MIN_X, world.w - KU.BODY.MIN_X));
     settleBody();
   }
-  // Moves the player to suit the foot right now, with no hop and no turn animation.
+  // He changes feet: the juggling boot goes back down and the other one comes up.
+  function swapFeet() {
+    const old = { x: G.foot.x, y: G.foot.y, z: G.foot.z || 0 };
+    G.foot = { x: G.rest.x, y: G.rest.y, ang: 0, z: G.rest.z || 0 };
+    G.rest = old;
+    G.prevFoot = { ...G.foot };
+    G.fvx = 0;
+  }
+  // Eases the standing boot (k of the way) to its spot under his other hip.
+  function placeRest(k) {
+    const o = -G.body.side, h = KU.hipOf(G.body, o), r = G.rest;
+    r.x += (h.x + o * 6 - r.x) * k;
+    r.y += (KU.BODY.FOOT_REST + G.body.bob * 0.8 - r.y) * k;
+    r.z += (0 - r.z) * k;
+  }
+  // Fits the player to the foot right now, with no hop.
   function settleBody() {
-    KU.followBody(G.body, G.foot, 0, world);
-    G.body.turnT = 0; G.body.bob = 0; G.body.spd = 0; G.body.vx = 0;
+    KU.followBody(G.body, G.foot, 0, world, G.target);
+    if (G.body.switched) swapFeet();
+    G.body.bob = 0; G.body.spd = 0; G.body.vx = 0;
     KU.reachFoot(G.foot, G.body);
-    G.pose = KU.pose(G.body, G.foot);
+    G.foot.z = KU.zOf(G.foot.y);
+    placeRest(1);
+    G.pose = KU.pose(G.body, G.foot, G.rest);
     G.prevParts = null;
   }
-  // Puts the player standing with his foot at (fx, fy), facing right if there is room.
-  function placePlayer(fx, fy) {
-    G.foot = { x: fx, y: fy, ang: 0 };
-    clampFoot(G.foot);
-    const a = KU.ankleOf(G.foot, 1);
-    G.body = KU.newBody(a.x - KU.legMinX(a.y, KU.BODY.HIP_Y) - 10);
+  // Stands him in the middle with his right foot (your left) ready.
+  function placePlayer(cx) {
+    G.body = KU.newBody(cx, -1);
+    const h = KU.hipOf(G.body, -1), o = KU.hipOf(G.body, 1);
+    G.foot = { x: h.x - 4, y: KU.BODY.LOW - 50, ang: 0, z: 0 };
+    G.rest = { x: o.x + 6, y: KU.BODY.FOOT_REST, z: 0 };
+    G.target = { x: G.foot.x, y: G.foot.y };
     settleBody();
     G.prevFoot = { ...G.foot };
-    G.target = { x: G.foot.x, y: G.foot.y };
   }
   const ro = new ResizeObserver(resize);
   ro.observe(stage);
@@ -159,8 +178,8 @@
   // ---------- runs ----------
 
   function newRun(kind, level) {
-    placePlayer(Math.max(world.w * 0.7, 320), 800);
-    G.ball = KU.makeBall(save.eq.ball, G.foot.x + 8, 360);
+    placePlayer(world.w / 2);
+    G.ball = KU.makeBall(save.eq.ball, G.foot.x, BALL_WAIT);
     G.fvx = 0; G.pointer = null; G.keys = {};
     G.tracker.reset(); G.popups = []; G.parts = []; G.lastTouch = -1;
     G.run = {
@@ -177,6 +196,7 @@
     show('play');
     updateHud();
   }
+  const BALL_WAIT = 232; // above his head, under the score
   function startBall() { G.run.started = true; $('hint').classList.add('off'); }
 
   function goalLabel(l) {
@@ -298,27 +318,31 @@
   // ---------- update ----------
 
   function moveFoot(dt) {
-    const f = G.foot, t = G.target;
+    let f = G.foot;
+    const t = G.target;
     G.prevFoot = { x: f.x, y: f.y, ang: f.ang };
     const kx = (G.keys.ArrowRight ? 1 : 0) - (G.keys.ArrowLeft ? 1 : 0), ky = (G.keys.ArrowDown ? 1 : 0) - (G.keys.ArrowUp ? 1 : 0);
-    if (kx || ky) { t.x += kx * 900 * dt; t.y += ky * 900 * dt; }
+    if (kx || ky) { t.x += kx * 700 * dt; t.y += ky * 700 * dt; }
     clampFoot(t);
     const k = 1 - Math.exp(-dt * 38);
     f.x += (t.x - f.x) * k;
     f.y += (t.y - f.y) * k;
     const vx = dt > 0 ? (f.x - G.prevFoot.x) / dt : 0;
     G.fvx += (vx - G.fvx) * Math.min(1, dt * 12);
-    f.ang = KU.clamp(-G.fvx * 0.00012, -0.22, 0.22);
-    // The body follows the foot: hops along, turns around, keeps the leg in reach.
-    const dir = G.body.dir;
-    KU.followBody(G.body, f, dt, world);
+    f.ang = KU.footTilt(G.fvx);
+    // He picks the foot on the ball's side and hops along when he has to.
+    KU.followBody(G.body, f, dt, world, t);
+    const switched = G.body.switched;
+    if (switched) swapFeet();
+    f = G.foot;
     KU.reachFoot(f, G.body);
-    G.prevParts = G.pose && G.body.dir === dir ? G.pose.parts : null;
-    G.pose = KU.pose(G.body, f);
+    f.z += (KU.zOf(f.y) - f.z) * (1 - Math.exp(-dt * 12));
+    placeRest(1 - Math.exp(-dt * 14));
+    G.prevParts = G.pose && !switched ? G.pose.parts : null;
+    G.pose = KU.pose(G.body, f, G.rest);
   }
-  // Body capsules for this frame's physics; none while he spins round.
-  const bodyFrom = () => (G.body.turnT > 0 ? null : G.prevParts);
-  const bodyTo = () => (G.body.turnT > 0 ? null : G.pose.parts);
+  const bodyFrom = () => G.prevParts;
+  const bodyTo = () => G.pose.parts;
 
   function update(dt) {
     G.time += dt;
@@ -334,7 +358,7 @@
     const b = G.ball;
     if (!r.started) {
       b.vx = 0; b.vy = 0;
-      b.y = 360 + Math.sin(G.time * 3) * 8;
+      b.y = BALL_WAIT + Math.sin(G.time * 3) * 8;
       b.x = KU.clamp(b.x, b.r, world.w - b.r);
       return;
     }
@@ -358,17 +382,16 @@
 
   // The home screen juggles by itself.
   function demoUpdate(dt) {
-    const b = G.ball, base = 800, g = KU.C.G * b.g;
-    // Read where the ball will come down to foot height and walk the foot there calmly,
-    // a little to one side so the kick nudges the ball back in front of him.
-    const fall = Math.max(0, base - 40 - b.r - b.y);
+    const b = G.ball, base = 850, g = KU.C.G * b.g;
+    // Read where the ball will come down to foot height and move the foot there
+    // calmly, a little off centre so the kick nudges the ball back toward the middle.
+    const fall = Math.max(0, base - KU.C.FOOT_R - b.r - b.y);
     const tl = (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * g * fall))) / g;
     const land = KU.clamp(b.x + b.vx * tl, b.r, world.w - b.r);
-    const home = world.w * (G.body.dir > 0 ? 0.7 : 0.3);
-    const want = land - KU.clamp((home - land) * 0.3, -24, 24);
-    const coming = b.vy > 0 && b.y > base - 330;
-    if (!coming) G.target.x += KU.clamp(want - G.target.x, -650 * dt, 650 * dt); // hold still as it drops
-    G.target.y = base - (b.vy > 0 && b.y > base - 230 ? 62 : 0);
+    const want = land - KU.clamp((world.w / 2 - land) * 0.3, -16, 16);
+    const coming = b.vy > 0 && b.y > base - 300;
+    if (!coming) G.target.x += KU.clamp(want - G.target.x, -600 * dt, 600 * dt); // hold still as it drops
+    G.target.y = base - (b.vy > 0 && b.y > base - 200 ? 70 : 0);
     clampFoot(G.target);
     moveFoot(dt);
     KU.stepFrame(b, G.prevFoot, G.foot, dt, world, null, bodyFrom(), bodyTo());
@@ -376,8 +399,8 @@
     if (b.y + b.r >= world.ground - 1 || b.y < -400) resetDemo();
   }
   function resetDemo() {
-    placePlayer(Math.max(world.w * 0.7, 320), 800);
-    G.ball = KU.makeBall(save.eq.ball, G.foot.x + 6, 330);
+    placePlayer(world.w / 2);
+    G.ball = KU.makeBall(save.eq.ball, G.foot.x + 4, BALL_WAIT);
   }
 
   // ---------- effects ----------
@@ -811,183 +834,224 @@
     for (const p of parts) { const o = outline(p.t0, p.t1, p.grow || 0); fillPts(o, p.color); fillPts(o, sh); }
   }
 
-  // ---------- the player ----------
+  // ---------- the player, facing you ----------
 
-  const BOOT_K = 0.68;
   const HAIR = ['#5b3a21', '#3a2414', '#26170d', '#1b120b', '#120c08'];
   const BD = KU.BODY;
+  const lerpP = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
-  // The footballer, side on and facing right, from a pose (KU.pose(...).local).
-  // look = where the ball is, in the same coordinates, so he can watch it.
-  function drawPlayer(g, P, kit, skin, sh, hair, look, t) {
-    const [ux, uy] = P.up, [fx, fy] = P.fwd, hip = P.hip;
-    const at = (u, f) => [hip.x + ux * u + fx * f, hip.y + uy * u + fy * f];
-    const pt = q => [q.x, q.y];
-    const far = c => shade(c, -0.3);
-    const raise = P.raise;
-
-    // arms: angle 0 hangs down the body, positive swings forward
-    const down = [-ux, -uy];
-    const dirv = a => [down[0] * Math.cos(a) + fx * Math.sin(a), down[1] * Math.cos(a) + fy * Math.sin(a)];
-    const arm = (sh0, a, bend, f) => {
-      const v1 = dirv(a), v2 = dirv(a + bend);
-      const el = [sh0[0] + v1[0] * 98, sh0[1] + v1[1] * 98];
-      const hd = [el[0] + v2[0] * 80, el[1] + v2[1] * 80];
-      const n1 = [v1[1], -v1[0]], n2 = [v2[1], -v2[0]];
-      const fr = n1[0] * fx + n1[1] * fy >= 0 ? n1 : [-n1[0], -n1[1]], fr2 = n2[0] * fx + n2[1] * fy >= 0 ? n2 : [-n2[0], -n2[1]];
-      limb(g, el, hd, fr2, q => 11.5 - 3.5 * q, q => 12 - 3 * q, [{ t0: -0.06, t1: 1, color: f(skin) }]);
-      limb(g, sh0, el, fr, q => 16 - 4 * q, q => 16 - 4 * q, [
-        { t0: 0.38, t1: 1.06, color: f(skin) },
-        { t0: -0.2, t1: 0.44, color: f(kit.shirt), grow: 3 },
-        { t0: 0.4, t1: 0.46, color: f(kit.trim), grow: 3.4 }
-      ]);
-      dot(g, hd[0] + v2[0] * 5, hd[1] + v2[1] * 5, 11.5, f(skin));
-      dot(g, hd[0] + v2[0] * 5, hd[1] + v2[1] * 5, 11.5, 'rgba(0,0,0,0.12)');
-    };
-    const sway = Math.sin(t * 1.8) * 0.06;
-    const shoulder = at(BD.TORSO - 30, -4);
-
-    // far arm, behind everything
-    arm(shoulder, -0.5 - 0.35 * raise + sway, 0.55, far);
-
-    // far (standing) leg
-    const sHip = pt(P.sHip), sKnee = pt(P.sKnee), sAnk = pt(P.sAnkle);
-    const leg = (H, K, A, foot, f, ang) => {
-      const tl = Math.hypot(K[0] - H[0], K[1] - H[1]) || 1, tdx = (K[0] - H[0]) / tl, tdy = (K[1] - H[1]) / tl;
-      const nt = [tdy, -tdx];
-      const sl = Math.hypot(K[0] - A[0], K[1] - A[1]) || 1, sdx = (K[0] - A[0]) / sl, sdy = (K[1] - A[1]) / sl;
-      const ns = [-sdy, sdx];
-      return {
-        shorts: () => limb(g, H, K, nt, q => 30 - 10 * q, q => 33 - 13 * q, [
-          { t0: -0.18, t1: 0.5, color: f(kit.shorts), grow: 4 },
-          { t0: 0.45, t1: 0.5, color: f(shade(kit.shorts, -0.22)), grow: 4.3 }
-        ]),
-        rest: () => {
-          limb(g, H, K, nt, q => 30 - 10 * q, q => 33 - 13 * q, [{ t0: 0.47, t1: 1.04, color: f(skin) }]);
-          dot(g, K[0], K[1], 19, f(skin));
-          const kg = g.createRadialGradient(K[0] + 6, K[1] - 6, 1, K[0], K[1], 20);
-          kg.addColorStop(0, 'rgba(255,255,255,0.1)'); kg.addColorStop(0.75, 'rgba(0,0,0,0)'); kg.addColorStop(1, 'rgba(0,0,0,0.12)');
-          dot(g, K[0], K[1], 19, kg);
-          limb(g, A, K, ns, q => 11 + 2 * Math.sin(Math.PI * q) + 4 * q, q => 12 + 4 * q + 9 * Math.exp(-(((q - 0.62) / 0.2) ** 2)), [
-            { t0: -0.02, t1: 0.84, color: f(kit.sock) },
-            { t0: 0.56, t1: 0.6, color: f(kit.stripe), grow: 0.3 },
-            { t0: 0.64, t1: 0.68, color: f(kit.stripe), grow: 0.3 },
-            { t0: 0.78, t1: 0.86, color: f(shade(kit.sock, -0.06)), grow: 2 },
-            { t0: 0.855, t1: 1.04, color: f(skin) }
-          ]);
-          drawBoot(g, foot[0], foot[1], ang, f === far ? { color: far(sh.color), accent: far(sh.accent) } : sh, BOOT_K);
-        }
-      };
-    };
-    const back = leg(sHip, sKnee, sAnk, [sAnk[0] - BD.ANKLE[0], sAnk[1] - BD.ANKLE[1]], far, 0);
-    back.shorts(); back.rest();
-
-    // seat of the shorts
-    const seat = at(6, -2);
-    g.save(); g.translate(seat[0], seat[1]); g.rotate(Math.atan2(fy, fx));
-    g.beginPath(); g.ellipse(0, 0, 40, 34, 0, 0, TAU);
-    g.fillStyle = shade(kit.shorts, -0.08); g.fill();
-    g.fillStyle = grad(g, -40, 0, 40, 0, [[0, 'rgba(0,0,0,0.35)'], [0.5, 'rgba(0,0,0,0.05)'], [1, 'rgba(255,255,255,0.08)']]); g.fill();
-    g.restore();
-
-    // near (juggling) leg: shorts first, under the shirt
-    const near = leg(pt(P.hip), pt(P.knee), pt(P.ankle), [P.foot.x, P.foot.y], c => c, P.foot.ang);
-    near.shorts();
-
-    // torso
-    const T = [[-14, 34], [40, 37], [92, 41], [132, 39], [160, 27], [176, 12], [178, -12], [162, -31], [124, -38], [74, -33], [30, -35], [-14, -37]].map(([u, f]) => at(u, f));
+  // A round-ended limb from a to b, half width w0 → w1, lit from the left.
+  // t0..t1 draws only that stretch of it; caps says which ends are rounded.
+  function seg(g, a, b, w0, w1, color, t0 = 0, t1 = 1, caps = [true, true], shadeIt = true) {
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1e-6;
+    const p = lerpP(a, b, t0), q = lerpP(a, b, t1), wp = w0 + (w1 - w0) * t0, wq = w0 + (w1 - w0) * t1;
+    let nx = -dy / L, ny = dx / L;
+    if (nx > 0 || (Math.abs(nx) < 1e-9 && ny > 0)) { nx = -nx; ny = -ny; }
+    const acw = nx * dy - ny * dx < 0, an = Math.atan2(ny, nx), am = Math.atan2(-ny, -nx);
     g.beginPath();
-    g.moveTo((T[T.length - 1][0] + T[0][0]) / 2, (T[T.length - 1][1] + T[0][1]) / 2);
-    for (let i = 0; i < T.length; i++) { const a = T[i], b = T[(i + 1) % T.length]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+    g.moveTo(p.x + nx * wp, p.y + ny * wp);
+    g.lineTo(q.x + nx * wq, q.y + ny * wq);
+    if (caps[1]) g.arc(q.x, q.y, wq, an, am, acw); else g.lineTo(q.x - nx * wq, q.y - ny * wq);
+    g.lineTo(p.x - nx * wp, p.y - ny * wp);
+    if (caps[0]) g.arc(p.x, p.y, wp, am, an, acw);
     g.closePath();
-    g.fillStyle = kit.shirt; g.fill();
-    if (kit.pattern) {
-      g.save(); g.clip(); g.fillStyle = kit.alt;
-      if (kit.pattern === 'hoops') for (let u = -20; u < 190; u += 44) { const a = at(u, -60), b = at(u, 60), c = at(u + 22, 60), d = at(u + 22, -60); poly(g, [...a, ...b, ...c, ...d], kit.alt); }
-      else for (let f = -44; f < 50; f += 26) { const a = at(-30, f), b = at(200, f), c = at(200, f + 12), d = at(-30, f + 12); poly(g, [...a, ...b, ...c, ...d], kit.alt); }
-      g.restore();
-    }
-    const tb = at(90, -44), tf = at(90, 46);
-    g.fillStyle = grad(g, tb[0], tb[1], tf[0], tf[1], [[0, 'rgba(0,0,0,0.5)'], [0.3, 'rgba(0,0,0,0.15)'], [0.68, 'rgba(255,255,255,0.12)'], [0.88, 'rgba(255,255,255,0.03)'], [1, 'rgba(0,0,0,0.25)']]);
+    g.fillStyle = color; g.fill();
+    if (!shadeIt) return;
+    const m = lerpP(p, q, 0.5), w = (wp + wq) / 2 + 2;
+    g.fillStyle = grad(g, m.x + nx * w, m.y + ny * w, m.x - nx * w, m.y - ny * w,
+      [[0, 'rgba(255,255,255,0.16)'], [0.32, 'rgba(255,255,255,0.05)'], [0.68, 'rgba(0,0,0,0.12)'], [1, 'rgba(0,0,0,0.42)']]);
     g.fill();
-    const tt = at(185, 0), tl = at(-14, 0);
-    g.fillStyle = grad(g, tt[0], tt[1], tl[0], tl[1], [[0, 'rgba(255,255,255,0.1)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.18)']]);
-    g.fill();
-    // shirt creases at the waist
-    g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 2; g.lineCap = 'round';
-    for (const [u0, f0, u1, f1] of [[8, -20, 22, 6], [16, 4, 30, 26], [30, -26, 44, -8]]) { const a = at(u0, f0), b = at(u1, f1); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
-
-    // neck and collar
-    const n0 = at(BD.TORSO - 14, 2), n1 = at(BD.TORSO + BD.NECK + 12, 6);
-    limb(g, n0, n1, [fx, fy], () => 13, () => 14, [{ t0: 0, t1: 1, color: skin }]);
-    const c0 = at(BD.TORSO - 2, -15), c1 = at(BD.TORSO + 6, 0), c2 = at(BD.TORSO - 2, 14);
-    g.strokeStyle = kit.trim; g.lineWidth = 6;
-    g.beginPath(); g.moveTo(c0[0], c0[1]); g.quadraticCurveTo(c1[0], c1[1], c2[0], c2[1]); g.stroke();
-    g.lineCap = 'butt';
-
-    // head, turned toward the ball
-    const H = P.head;
-    let tilt = Math.atan2(look.y - H.y, Math.max(20, look.x - H.x)) * 0.5;
-    tilt = KU.clamp(tilt, -0.32, 0.42);
-    g.save(); g.translate(H.x, H.y); g.rotate(tilt + Math.atan2(fy, fx));
-    const face = new Path2D('M14 -33 C22 -30 29 -22 32 -12 C34 -6 34 -3 33 1 C34 4 37 9 41 14 C42 16 40 18 36 19 L35 22 C36 24 35 26 34 27 C35 29 34 31 32 32 C33 35 32 39 28 42 C22 46 12 46 4 42 C-2 39 -7 34 -10 28 Z');
-    g.beginPath(); g.ellipse(-3, -4, 33, 36, 0, 0, TAU); g.fillStyle = skin; g.fill();
-    g.fill(face);
-    const hg = g.createRadialGradient(16, -14, 4, 0, 0, 52);
-    hg.addColorStop(0, 'rgba(255,255,255,0.14)'); hg.addColorStop(0.55, 'rgba(0,0,0,0)'); hg.addColorStop(1, 'rgba(0,0,0,0.32)');
-    g.fillStyle = hg; g.beginPath(); g.ellipse(-3, -4, 33, 36, 0, 0, TAU); g.fill(); g.fill(face);
-    // ear
-    g.beginPath(); g.ellipse(-4, 6, 7, 11, 0.1, 0, TAU); g.fillStyle = shade(skin, -0.1); g.fill();
-    g.strokeStyle = shade(skin, -0.32); g.lineWidth = 1.6; g.beginPath(); g.arc(-3, 6, 5, -1.9, 1.6); g.stroke();
-    // hair
-    const hp = new Path2D('M24 -24 C20 -36 6 -42 -8 -42 C-24 -41 -35 -30 -37 -14 C-38 -2 -35 10 -29 19 C-26 22 -22 21 -20 16 C-19 8 -16 2 -12 -2 C-6 -8 2 -14 10 -17 C16 -19 21 -20 24 -24 Z');
-    g.fillStyle = hair; g.fill(hp);
-    g.fillStyle = grad(g, 0, -44, 0, 10, [[0, 'rgba(255,255,255,0.16)'], [0.5, 'rgba(255,255,255,0.02)'], [1, 'rgba(0,0,0,0.2)']]); g.fill(hp);
-    // brow, eye, mouth
-    g.strokeStyle = hair; g.lineWidth = 3.6; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(17, -9); g.quadraticCurveTo(25, -12, 31, -8); g.stroke();
-    g.beginPath(); g.ellipse(26, -1, 5, 2.8, 0.05, 0, TAU); g.fillStyle = '#f4efe8'; g.fill();
-    dot(g, 28.4, -0.6, 2.3, '#2a1d14');
-    g.strokeStyle = 'rgba(30,18,10,0.7)'; g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(21, -2.5); g.quadraticCurveTo(26, -5, 31, -2); g.stroke();
-    g.strokeStyle = shade(skin, -0.38); g.lineWidth = 1.8;
-    g.beginPath(); g.moveTo(28, 29); g.quadraticCurveTo(31, 30, 34, 28.5); g.stroke();
-    g.lineCap = 'butt';
-    g.restore();
-
-    // near leg, in front of the body
-    near.rest();
-
-    // near arm, in front of everything
-    arm(shoulder, 0.35 + 0.4 * raise - sway, 0.6 + 0.2 * raise, c => c);
   }
 
-  // A pose for the menus and the shop.
-  function standingPose(x, footX, footY) {
-    const body = KU.newBody(x), foot = { x: footX, y: footY, ang: 0 };
-    KU.reachFoot(foot, body);
-    return KU.pose(body, foot).local;
+  // A boot seen from the front, toe toward you. (x, y) is the middle of the
+  // contact capsule: the top of the toe box is the capsule's top.
+  function drawBootFront(g, x, y, ang, sh, k = 1, dim = 0) {
+    const col = dim ? shade(sh.color, -dim) : sh.color, acc = dim ? shade(sh.accent, -dim) : sh.accent;
+    const dark = light(col) > 0.6;
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(k, k);
+    for (const sx of [-25, -9, 9, 25]) { rr(g, sx - 4.5, 15, 9, 9, 2.5); g.fillStyle = shade(acc, -0.3); g.fill(); }
+    rr(g, -37, 9, 74, 10, 5); g.fillStyle = acc; g.fill();
+    rr(g, -37, 9, 74, 10, 5); g.fillStyle = vlin(g, 9, 19, [[0, 'rgba(255,255,255,0.25)'], [1, 'rgba(0,0,0,0.35)']]); g.fill();
+    // the top of the boot, running away from you up to the ankle
+    g.beginPath(); g.moveTo(-26, -4); g.lineTo(-18, -34); g.quadraticCurveTo(0, -41, 18, -34); g.lineTo(26, -4); g.closePath();
+    g.fillStyle = shade(col, dark ? -0.1 : 0.06); g.fill();
+    g.fillStyle = grad(g, -26, 0, 26, 0, [[0, 'rgba(0,0,0,0.25)'], [0.45, 'rgba(255,255,255,0.08)'], [1, 'rgba(0,0,0,0.3)']]); g.fill();
+    g.strokeStyle = dark ? '#2a2f3a' : '#f4f6fa'; g.lineWidth = 2.6; g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { const ly = -10 - i * 6.5, lw = 11 - i * 1.6; g.beginPath(); g.moveTo(-lw, ly); g.lineTo(lw, ly - 1); g.stroke(); }
+    g.lineCap = 'butt';
+    rr(g, -10, -40, 20, 8, 4); g.fillStyle = '#16181e'; g.fill(); // collar
+    // toe box, nearest you
+    g.beginPath(); g.moveTo(-38, 12); g.bezierCurveTo(-40, -4, -26, -14, 0, -14); g.bezierCurveTo(26, -14, 40, -4, 38, 12); g.closePath();
+    g.fillStyle = col; g.fill();
+    g.fillStyle = vlin(g, -14, 12, [[0, 'rgba(255,255,255,0.42)'], [0.4, 'rgba(255,255,255,0.08)'], [1, 'rgba(0,0,0,0.3)']]); g.fill();
+    g.fillStyle = grad(g, -38, 0, 38, 0, [[0, 'rgba(0,0,0,0.22)'], [0.4, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.3)']]); g.fill();
+    g.strokeStyle = acc; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(-34, 4); g.quadraticCurveTo(-24, -6, -10, -8); g.stroke();
+    g.beginPath(); g.moveTo(34, 4); g.quadraticCurveTo(24, -6, 10, -8); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(-38, 12); g.bezierCurveTo(-40, -4, -26, -14, 0, -14); g.bezierCurveTo(26, -14, 40, -4, 38, 12); g.stroke();
+    g.restore();
+  }
+
+  function drawLegFront(g, L, kit, skin, sh, dim, bootK) {
+    const f = c => (dim ? shade(c, -dim) : c);
+    const { hip, knee, ankle: ank, foot } = L;
+    // The thigh starts just under the shirt hem; its top is square, hidden in the shorts.
+    seg(g, hip, knee, 30, 20, f(skin), 0.08, 1, [false, true]);
+    seg(g, ank, knee, 11.5, 16.5, f(skin));
+    seg(g, lerpP(ank, knee, 0.35), lerpP(ank, knee, 0.8), 17.5, 17, f(skin), 0, 1, [true, true]);
+    seg(g, ank, knee, 13, 18.5, f(kit.sock), 0, 0.8, [true, false]);
+    seg(g, lerpP(ank, knee, 0.33), lerpP(ank, knee, 0.78), 18.8, 18.6, f(kit.sock), 0, 1, [true, false]);
+    for (const [a, b] of [[0.6, 0.65], [0.69, 0.74]]) seg(g, ank, knee, 13.3, 19, f(kit.stripe), a, b, [false, false]);
+    seg(g, ank, knee, 14.5, 20, f(shade(kit.sock, -0.08)), 0.76, 0.84, [false, false]);
+    // shorts over the top of the thigh
+    seg(g, hip, knee, 36, 31, f(kit.shorts), 0.08, 0.44, [false, false]);
+    seg(g, hip, knee, 36.5, 31.5, f(shade(kit.shorts, -0.22)), 0.4, 0.44, [false, false]);
+    // knee cap
+    dot(g, knee.x, knee.y, 18.5, f(skin));
+    const kg = g.createRadialGradient(knee.x - 6, knee.y - 6, 1, knee.x, knee.y, 20);
+    kg.addColorStop(0, 'rgba(255,255,255,0.18)'); kg.addColorStop(0.7, 'rgba(0,0,0,0)'); kg.addColorStop(1, 'rgba(0,0,0,0.18)');
+    dot(g, knee.x, knee.y, 18.5, kg);
+    drawBootFront(g, foot.x, foot.y, foot.ang, sh, bootK, dim);
+  }
+
+  // The footballer facing you, from KU.pose(...). look = where the ball is.
+  function drawPlayerFront(g, P, kit, skin, sh, hair, look, t) {
+    const [ux, uy] = P.up, b = P.base;
+    const ax = -uy, ay = ux; // across, to your right
+    const at = (u, a) => ({ x: b.x + ux * u + ax * a, y: b.y + uy * u + ay * a });
+    const s = P.side, raise = P.raise;
+
+    // standing leg first, a touch darker as it is further back
+    drawLegFront(g, P.legs.O, kit, skin, sh, 0.1, 1);
+
+    // shorts
+    const SH = [[24, -57], [24, 57], [-20, 63], [-24, 14], [-10, 0], [-24, -14], [-20, -63]].map(([u, a]) => at(u, a));
+    poly(g, SH.flatMap(p => [p.x, p.y]), kit.shorts);
+    const sl = at(0, -64), sr = at(0, 64);
+    g.save(); g.beginPath(); SH.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath();
+    g.fillStyle = grad(g, sl.x, sl.y, sr.x, sr.y, [[0, 'rgba(0,0,0,0.12)'], [0.35, 'rgba(255,255,255,0.08)'], [0.75, 'rgba(0,0,0,0.12)'], [1, 'rgba(0,0,0,0.38)']]); g.fill();
+    g.clip();
+    for (const sgn of [-1, 1]) { const p0 = at(26, sgn * 56), p1 = at(-24, sgn * 63); g.strokeStyle = kit.trim; g.lineWidth = 7; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke(); }
+    g.restore();
+
+    // arms: hanging out from the shoulders for balance
+    const sway = Math.sin(t * 1.7) * 0.05;
+    const arm = (side, ang, bend) => {
+      const sho = at(BD.TORSO - 24, side * 66);
+      const dn = [-ux, -uy], out = [ax * side, ay * side];
+      const v = a => [dn[0] * Math.cos(a) + out[0] * Math.sin(a), dn[1] * Math.cos(a) + out[1] * Math.sin(a)];
+      const v1 = v(ang), v2 = v(ang + bend);
+      const el = { x: sho.x + v1[0] * 96, y: sho.y + v1[1] * 96 }, hd = { x: el.x + v2[0] * 72, y: el.y + v2[1] * 72 };
+      seg(g, el, hd, 10.5, 8, skin);
+      dot(g, hd.x + v2[0] * 6, hd.y + v2[1] * 6, 11, skin);
+      dot(g, hd.x + v2[0] * 6, hd.y + v2[1] * 6, 11, 'rgba(0,0,0,0.12)');
+      seg(g, sho, el, 15, 11.5, skin);
+      seg(g, sho, el, 19, 17, kit.shirt, -0.1, 0.46, [true, false]);
+      seg(g, sho, el, 19.4, 17.4, kit.trim, 0.42, 0.47, [false, false]);
+    };
+    arm(-s, 0.42 + 0.3 * raise + sway, 0.18);
+    arm(s, 0.3 + 0.12 * raise - sway, 0.12);
+
+    // shirt
+    const T = [[-6, -61], [60, -55], [118, -61], [150, -66], [168, -80], [180, -56], [184, -22], [176, 0], [184, 22], [180, 56], [168, 80], [150, 66], [118, 61], [60, 55], [-6, 61], [-10, 0]]
+      .map(([u, a]) => at(u, a));
+    g.beginPath();
+    g.moveTo((T[T.length - 1].x + T[0].x) / 2, (T[T.length - 1].y + T[0].y) / 2);
+    for (let i = 0; i < T.length; i++) { const p = T[i], q = T[(i + 1) % T.length]; g.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2); }
+    g.closePath();
+    g.fillStyle = kit.shirt; g.fill();
+    g.save(); g.clip();
+    if (kit.pattern === 'hoops') for (let u = -10; u < 200; u += 46) { const a = at(u, -100), c = at(u + 23, 100); poly(g, [a.x, a.y, at(u, 100).x, at(u, 100).y, c.x, c.y, at(u + 23, -100).x, at(u + 23, -100).y], kit.alt); }
+    else if (kit.pattern === 'stripes') for (let a = -96; a < 100; a += 28) { const p = at(-20, a), q = at(200, a), r = at(200, a + 13), w = at(-20, a + 13); poly(g, [p.x, p.y, q.x, q.y, r.x, r.y, w.x, w.y], kit.alt); }
+    const tl = at(90, -82), tr = at(90, 82), tt = at(186, 0), tb = at(-10, 0);
+    g.fillStyle = grad(g, tl.x, tl.y, tr.x, tr.y, [[0, 'rgba(0,0,0,0.3)'], [0.16, 'rgba(255,255,255,0.1)'], [0.4, 'rgba(255,255,255,0.05)'], [0.72, 'rgba(0,0,0,0.1)'], [1, 'rgba(0,0,0,0.45)']]);
+    g.fillRect(b.x - 200, b.y - 260, 400, 300);
+    g.fillStyle = grad(g, tt.x, tt.y, tb.x, tb.y, [[0, 'rgba(255,255,255,0.08)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.16)']]);
+    g.fillRect(b.x - 200, b.y - 260, 400, 300);
+    // creases and the crest on his left chest
+    g.strokeStyle = 'rgba(0,0,0,0.14)'; g.lineWidth = 2.2; g.lineCap = 'round';
+    for (const [u0, a0, u1, a1] of [[10, -40, 34, -22], [8, 30, 30, 46], [40, -6, 58, 8], [140, -56, 120, -40], [140, 56, 120, 40]]) { const p = at(u0, a0), q = at(u1, a1); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+    g.lineCap = 'butt';
+    g.restore();
+    const cr = at(140, 30);
+    g.save(); g.translate(cr.x, cr.y); g.rotate(Math.atan2(ay, ax));
+    g.beginPath(); g.moveTo(-8, -9); g.lineTo(8, -9); g.lineTo(8, 2); g.quadraticCurveTo(8, 9, 0, 12); g.quadraticCurveTo(-8, 9, -8, 2); g.closePath();
+    g.fillStyle = kit.trim; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1; g.stroke();
+    dot(g, 0, 1, 3.4, kit.shirt);
+    g.restore();
+
+    // neck and collar
+    const n0 = at(BD.TORSO - 8, 0), n1 = at(BD.TORSO + BD.NECK + 16, 0);
+    seg(g, n0, n1, 17, 16, skin, 0, 1, [false, true]);
+    const ns = at(BD.TORSO + BD.NECK + 8, 0);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(ns.x, ns.y, 16, 9, Math.atan2(ay, ax), 0, TAU); g.fill();
+    const c0 = at(BD.TORSO + 2, -24), c1 = at(BD.TORSO - 14, 0), c2 = at(BD.TORSO + 2, 24);
+    g.strokeStyle = kit.trim; g.lineWidth = 6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(c0.x, c0.y); g.quadraticCurveTo(c1.x, c1.y, c2.x, c2.y); g.stroke();
+    g.lineCap = 'butt';
+
+    drawHeadFront(g, P.head, Math.atan2(ay, ax), skin, hair, look);
+
+    // the juggling leg, nearest you
+    drawLegFront(g, P.legs.A, kit, skin, sh, 0, 1.04);
+  }
+
+  function drawHeadFront(g, H, roll, skin, hair, look) {
+    const lx = KU.clamp((look.x - H.x) / 260, -1, 1), ly = KU.clamp((look.y - H.y) / 300, -1, 1);
+    g.save(); g.translate(H.x, H.y); g.rotate(roll + lx * 0.1);
+    const face = new Path2D('M0 -44 C22 -44 34 -30 34 -10 C34 6 32 18 26 28 C20 37 10 42 0 42 C-10 42 -20 37 -26 28 C-32 18 -34 6 -34 -10 C-34 -30 -22 -44 0 -44 Z');
+    // ears
+    for (const sx of [-1, 1]) {
+      g.beginPath(); g.ellipse(sx * 33, 2, 7, 11, sx * 0.15, 0, TAU); g.fillStyle = shade(skin, -0.08); g.fill();
+      g.strokeStyle = shade(skin, -0.3); g.lineWidth = 1.5; g.beginPath(); g.ellipse(sx * 33.5, 2, 3.4, 6.5, sx * 0.15, 0, TAU); g.stroke();
+    }
+    g.fillStyle = skin; g.fill(face);
+    const fg = g.createRadialGradient(-10, -8, 6, 0, 0, 50);
+    fg.addColorStop(0, 'rgba(255,255,255,0.14)'); fg.addColorStop(0.55, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,0.34)');
+    g.fillStyle = fg; g.fill(face);
+    g.fillStyle = grad(g, -34, 0, 34, 0, [[0, 'rgba(0,0,0,0.05)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.18)']]); g.fill(face);
+    // hair
+    const hp = new Path2D('M-35 -6 C-37 -34 -20 -51 0 -51 C22 -51 38 -34 35 -6 C33 -14 31 -21 25 -26 C15 -31 -3 -32 -15 -29 C-25 -26 -32 -17 -35 -6 Z');
+    g.fillStyle = hair; g.fill(hp);
+    g.fillStyle = vlin(g, -52, -6, [[0, 'rgba(255,255,255,0.18)'], [0.5, 'rgba(255,255,255,0.03)'], [1, 'rgba(0,0,0,0.18)']]); g.fill(hp);
+    // brows
+    g.strokeStyle = hair; g.lineWidth = 3.8; g.lineCap = 'round';
+    const by = -11 + ly * 1.5;
+    for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 24, by + 2); g.quadraticCurveTo(sx * 16, by - 3, sx * 7, by); g.stroke(); }
+    // eyes, watching the ball
+    for (const sx of [-1, 1]) {
+      const ex = sx * 14.5, ey = -1 + ly * 1.2;
+      g.save(); g.beginPath(); g.ellipse(ex, ey, 7.4, 3.9, 0, 0, TAU); g.fillStyle = '#f3eee6'; g.fill(); g.clip();
+      dot(g, ex + lx * 2.6, ey + ly * 1.6, 3.5, '#3b2a1c'); dot(g, ex + lx * 2.6, ey + ly * 1.6, 1.7, '#0d0805');
+      dot(g, ex + lx * 2.6 - 1.2, ey + ly * 1.6 - 1.2, 0.9, 'rgba(255,255,255,0.9)');
+      g.restore();
+      g.strokeStyle = 'rgba(28,16,8,0.75)'; g.lineWidth = 1.7;
+      g.beginPath(); g.ellipse(ex, ey, 7.4, 3.9, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    }
+    // nose
+    g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(6, 10, 5, 15); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.ellipse(-1, 12, 3.4, 4, 0, 0, TAU); g.fill();
+    g.fillStyle = shade(skin, -0.42);
+    for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 4.6, 17.5, 2.6, 1.4, sx * 0.3, 0, TAU); g.fill(); }
+    // mouth
+    g.strokeStyle = shade(skin, -0.45); g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-10, 27); g.quadraticCurveTo(0, 25, 10, 27); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.1)'; g.beginPath(); g.ellipse(0, 30.5, 7, 2.2, 0, 0, TAU); g.fill();
+    g.lineCap = 'butt';
+    g.restore();
   }
 
   function playerLooks() {
-    const kit = item('kit', save.eq.kit), skin = KU.SKINS[save.skin] || KU.SKINS[1];
-    return { kit, skin, sh: item('shoe', save.eq.shoe), hair: HAIR[save.skin] || HAIR[1] };
+    return { kit: item('kit', save.eq.kit), skin: KU.SKINS[save.skin] || KU.SKINS[1], sh: item('shoe', save.eq.shoe), hair: HAIR[save.skin] || HAIR[1] };
   }
 
-  // The player in the field, mirrored when he faces left, squashing through a turn.
-  function drawPlayerInField(g) {
-    const B = G.body, P = G.pose, L = playerLooks(), b = G.ball;
-    let sx = B.dir, cx = B.x;
-    if (B.turnT > 0) {
-      const p = 1 - B.turnT / 0.22, e = p * p * (3 - 2 * p);
-      sx = B.dir * (p < 0.5 ? -(1 - 2 * p) : 2 * p - 1);
-      if (Math.abs(sx) < 0.12) sx = sx < 0 ? -0.12 : 0.12;
-      cx = B.fromX + (B.x - B.fromX) * e;
-    }
-    const look = { x: B.dir > 0 ? b.x : 2 * B.x - b.x, y: b.y };
-    g.save(); g.translate(cx, 0); g.scale(sx, 1); g.translate(-B.x, 0);
-    drawPlayer(g, P.local, L.kit, L.skin, L.sh, L.hair, look, G.time);
-    g.restore();
+  // A standing pose for the shop.
+  function standingPose(x) {
+    const body = KU.newBody(x), hip = KU.hipOf(body, -1);
+    const foot = { x: hip.x - 6, y: BD.LOW - 40, ang: 0 };
+    return KU.pose(body, foot, { x: KU.hipOf(body, 1).x + 6, y: BD.FOOT_REST, z: 0 });
   }
 
   // ---------- frame ----------
@@ -1014,22 +1078,23 @@
 
     // Soft shadows: floodlights throw one to each side.
     const gy = world.ground;
-    const shadow = (x, h, w) => {
-      const k = Math.max(0.15, 1 - h / 800);
+    const shadow = (x, h, w, line = gy) => {
+      const k = Math.max(0.15, 1 - h / 800), y0 = line + 6;
       for (const off of [-0.5, 0.5]) {
-        const sx = x + off * w * (1.2 - k), sg = g.createRadialGradient(sx, gy + 6, 0, sx, gy + 6, w * k * 1.3);
+        const sx = x + off * w * (1.2 - k), sg = g.createRadialGradient(sx, y0, 0, sx, y0, w * k * 1.3);
         sg.addColorStop(0, `rgba(0,0,0,${0.32 * k})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = sg; g.save(); g.translate(sx, gy + 6); g.scale(1, 0.22); g.translate(-sx, -(gy + 6)); g.beginPath(); g.arc(sx, gy + 6, w * k * 1.3, 0, TAU); g.fill(); g.restore();
+        g.fillStyle = sg; g.save(); g.translate(sx, y0); g.scale(1, 0.22); g.translate(-sx, -y0); g.beginPath(); g.arc(sx, y0, w * k * 1.3, 0, TAU); g.fill(); g.restore();
       }
     };
     shadow(b.x, Math.max(0, gy - b.y - b.r), b.r * 1.2);
     if (!G.pose) settleBody();
-    const P = G.pose;
-    shadow(G.body.x, 0, 70);
-    shadow(P.sAnkle.x + 22 * G.body.dir, Math.max(0, gy - P.sAnkle.y - 40), 44);
-    shadow(G.foot.x, Math.max(0, gy - G.foot.y - 20), 46);
+    const P = G.pose, BB = KU.BODY, L = playerLooks();
+    shadow(G.body.x, 0, 84, BB.STAND - 4);
+    shadow(G.rest.x, Math.max(0, BB.STAND - G.rest.y - 22), 40, BB.STAND - 2);
+    const fl = BB.STAND + BB.PERSP * (G.foot.z || 0);
+    shadow(G.foot.x, Math.max(0, fl - G.foot.y - 22), 42, fl - 2);
 
-    drawPlayerInField(g);
+    drawPlayerFront(g, P, L.kit, L.skin, L.sh, L.hair, { x: b.x, y: b.y }, G.time);
     // Targets and blocks float in front of him, so they are never hidden.
     if (r) {
       r.targets.forEach((t, i) => {
@@ -1203,9 +1268,9 @@
     g.save();
     if (cat === 'shoe') { g.translate(W / 2 - 6, H / 2 + 6); g.scale(1.6, 1.6); drawBoot(g, 0, 0, -0.06, item('shoe', id)); }
     else {
-      const k = (H * 0.92) / 600, P = standingPose(200, 330, 790), L = playerLooks();
-      g.translate(W / 2 - 250 * k, H * 0.04 - 335 * k); g.scale(k, k);
-      drawPlayer(g, P, item('kit', id), L.skin, L.sh, L.hair, { x: 420, y: 560 }, 0.6);
+      const k = (H * 0.94) / 650, P = standingPose(300), L = playerLooks();
+      g.translate(W / 2 - 300 * k, H * 0.03 - 262 * k); g.scale(k, k);
+      drawPlayerFront(g, P, item('kit', id), L.skin, L.sh, L.hair, { x: 300, y: 200 }, 0.6);
     }
     g.restore();
   }

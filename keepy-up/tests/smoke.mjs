@@ -82,22 +82,25 @@ try {
   });
   check(unlocked, 'a finger lifted off the field does not lock the foot');
 
-  // The player follows his foot: drag it across to his left and he turns round.
-  const turned = await page.evaluate(async () => {
+  // He juggles with the foot on the ball's side, and hops when the foot goes further.
+  const feet = await page.evaluate(async () => {
     KUdebug.start('endless');
     const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), g = KUdebug.state;
     const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: 31, pointerType: 'mouse', clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true }));
-    const dir0 = g.body.dir;
+    const wait = ms => new Promise(res => setTimeout(res, ms));
     g.ball.g = 0; // keep the ball up so the run is still live for the next checks
-    ev('pointerdown', 300, 650);
-    for (let x = 300; x >= 0; x -= 20) { ev('pointermove', x, 650); await new Promise(res => setTimeout(res, 30)); }
-    await new Promise(res => setTimeout(res, 400));
-    ev('pointerup', 0, 650);
-    const P = g.pose;
-    return { dir0, dir: g.body.dir, kneeBehind: (P.knee.x - P.ankle.x) * g.body.dir < 0 };
+    const side0 = g.body.side, x0 = g.body.x;
+    ev('pointerdown', 150, 720);
+    for (let x = 150; x <= 240; x += 10) { ev('pointermove', x, 720); await wait(25); }
+    await wait(250);
+    const side1 = g.body.side, x1 = g.body.x;
+    for (let x = 240; x >= 0; x -= 15) { ev('pointermove', x, 720); await wait(25); }
+    await wait(400);
+    ev('pointerup', 0, 720);
+    return { side0, side1, side2: g.body.side, stayed: Math.abs(x1 - x0) < 1, hopped: g.body.x < x0 - 40 };
   });
-  check(turned.dir0 === 1 && turned.dir === -1, 'dragging the foot past him turns the player round');
-  check(turned.kneeBehind, 'his knee stays behind the ball after turning');
+  check(feet.side0 === -1 && feet.side1 === 1 && feet.stayed, 'moving the foot across his middle changes feet without a hop');
+  check(feet.side2 === -1 && feet.hopped, 'moving it far to one side makes him hop that way');
 
   // Resizing mid-run keeps the ball and foot inside the field.
   await page.setViewportSize({ width: 900, height: 500 });
