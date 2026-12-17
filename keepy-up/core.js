@@ -259,7 +259,155 @@
     return Math.hypot(ball.x - t.x * world.w, ball.y - t.y * world.h) < TARGET_R + ball.r * 0.5;
   }
 
+  // ---------- shop ----------
+
+  const SHOES = [
+    { id: 's-white', name: 'Classic white', price: 0, color: '#f2f2f0', accent: '#1d1d1f' },
+    { id: 's-black', name: 'Blackout', price: 120, color: '#1f1f22', accent: '#e9e9e9' },
+    { id: 's-red', name: 'Red rocket', price: 250, color: '#e3312c', accent: '#ffffff' },
+    { id: 's-blue', name: 'Ice blue', price: 350, color: '#4bb8ff', accent: '#0b2a4a' },
+    { id: 's-lime', name: 'Lime', price: 500, color: '#b8f03c', accent: '#173300' },
+    { id: 's-pink', name: 'Flamingo', price: 650, color: '#ff7eb6', accent: '#ffffff' },
+    { id: 's-gold', name: 'Golden boot', price: 1500, color: '#ffcf3a', accent: '#7a4a00' },
+    { id: 's-galaxy', name: 'Galaxy', price: 2200, color: '#3b2a8f', accent: '#9ef0ff' }
+  ];
+  const KITS = [
+    { id: 'k-red', name: 'Red', price: 0, sock: '#d92b2b', stripe: '#ffffff', shorts: '#ffffff' },
+    { id: 'k-blue', name: 'Blue', price: 100, sock: '#1f5fd6', stripe: '#ffffff', shorts: '#1f5fd6' },
+    { id: 'k-green', name: 'Green and white', price: 200, sock: '#ffffff', stripe: '#169c4a', shorts: '#169c4a' },
+    { id: 'k-yellow', name: 'Yellow', price: 300, sock: '#ffd21f', stripe: '#1c3f94', shorts: '#1c3f94' },
+    { id: 'k-black', name: 'Black and gold', price: 500, sock: '#151515', stripe: '#e8b923', shorts: '#151515' },
+    { id: 'k-sky', name: 'Sky stripes', price: 700, sock: '#7cc8f5', stripe: '#ffffff', shorts: '#ffffff' },
+    { id: 'k-orange', name: 'Orange', price: 900, sock: '#ff7a00', stripe: '#ffffff', shorts: '#111111' },
+    { id: 'k-violet', name: 'Violet', price: 1100, sock: '#6f3cc4', stripe: '#f3e14b', shorts: '#2a1452' }
+  ];
+  const BGS = [
+    { id: 'park', name: 'Park', price: 0 },
+    { id: 'street', name: 'Street court', price: 300 },
+    { id: 'beach', name: 'Beach', price: 600 },
+    { id: 'stadium', name: 'Night stadium', price: 1000 },
+    { id: 'rooftop', name: 'Rooftop sunset', price: 1500 },
+    { id: 'snow', name: 'Snow day', price: 2000 }
+  ];
+  const SKINS = ['#f6d3b3', '#e8b48c', '#c68856', '#8d5a36', '#5a3822'];
+  const SHOP = { ball: BALLS, shoe: SHOES, kit: KITS, bg: BGS };
+
+  // ---------- missions ----------
+
+  const MISSIONS = [
+    { id: 'points', ev: 'points', max: true, goals: [30, 50, 80], rewards: [60, 90, 130], text: g => `Score ${g} in one run` },
+    { id: 'juggles', ev: 'juggles', goals: [100, 200, 300], rewards: [50, 90, 130], text: g => `Juggle ${g} times` },
+    { id: 'atw', ev: 'atw', goals: [1, 2, 3], rewards: [80, 120, 170], text: g => g === 1 ? 'Do an around the world' : `Do ${g} around the worlds` },
+    { id: 'sky', ev: 'sky', goals: [2, 4, 6], rewards: [50, 80, 110], text: g => `Do ${g} sky kicks` },
+    { id: 'level', ev: 'level', goals: [1, 2, 3], rewards: [60, 100, 140], text: g => g === 1 ? 'Clear a level' : `Clear ${g} levels` },
+    { id: 'runs', ev: 'runs', goals: [3, 5, 8], rewards: [30, 50, 80], text: g => `Play ${g} runs` }
+  ];
+
+  function dateKey(d) {
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function seeded(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  }
+
+  function dailyMissions(key) {
+    const rnd = seeded('ku' + key), pool = MISSIONS.slice(), out = [];
+    while (out.length < 3) {
+      const t = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+      const k = Math.floor(rnd() * t.goals.length);
+      out.push({ id: t.id, ev: t.ev, label: t.text(t.goals[k]), goal: t.goals[k], reward: t.rewards[k], progress: 0, claimed: false });
+    }
+    return out;
+  }
+
+  function ensureMissions(save, key) {
+    if (save.missions.day !== key) save.missions = { day: key, list: dailyMissions(key) };
+    return save.missions.list;
+  }
+
+  // Returns the missions this event just finished.
+  function missionEvent(save, ev, amount, key) {
+    const done = [];
+    for (const m of ensureMissions(save, key)) {
+      if (m.ev !== ev || m.claimed || m.progress >= m.goal) continue;
+      const t = findById(MISSIONS, m.id);
+      m.progress = Math.min(m.goal, t.max ? Math.max(m.progress, amount) : m.progress + amount);
+      if (m.progress >= m.goal) done.push(m);
+    }
+    return done;
+  }
+
+  function claimMission(save, i) {
+    const m = save.missions.list[i];
+    if (!m || m.claimed || m.progress < m.goal) return false;
+    m.claimed = true;
+    save.coins += m.reward;
+    return true;
+  }
+
+  // ---------- save ----------
+
+  function defaultSave() {
+    const owned = {}, eq = {};
+    for (const cat of Object.keys(SHOP)) {
+      owned[cat] = SHOP[cat].filter(i => i.price === 0).map(i => i.id);
+      eq[cat] = owned[cat][0];
+    }
+    return { v: 1, coins: 0, best: 0, totalJuggles: 0, runs: 0, owned, eq, skin: 1, levels: {}, set: { sound: true, vibe: true }, missions: { day: '', list: [] } };
+  }
+
+  const count = v => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+  function loadSave(raw) {
+    const s = defaultSave();
+    let o;
+    try { o = JSON.parse(raw); } catch (e) { return s; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return s;
+    s.coins = count(o.coins); s.best = count(o.best); s.totalJuggles = count(o.totalJuggles); s.runs = count(o.runs);
+    for (const cat of Object.keys(SHOP)) {
+      const ids = new Set(SHOP[cat].map(i => i.id));
+      const got = o.owned && Array.isArray(o.owned[cat]) ? o.owned[cat] : [];
+      for (const id of got) if (ids.has(id) && !s.owned[cat].includes(id)) s.owned[cat].push(id);
+      const want = o.eq && o.eq[cat];
+      if (s.owned[cat].includes(want)) s.eq[cat] = want;
+    }
+    if (Number.isInteger(o.skin) && o.skin >= 0 && o.skin < SKINS.length) s.skin = o.skin;
+    if (o.levels && typeof o.levels === 'object') {
+      for (const l of LEVELS) { const st = o.levels[l.id]; if (Number.isInteger(st) && st >= 1 && st <= 3) s.levels[l.id] = st; }
+    }
+    if (o.set && typeof o.set === 'object') {
+      if (typeof o.set.sound === 'boolean') s.set.sound = o.set.sound;
+      if (typeof o.set.vibe === 'boolean') s.set.vibe = o.set.vibe;
+    }
+    const m = o.missions;
+    if (m && typeof m.day === 'string' && Array.isArray(m.list) && m.list.length === 3 &&
+        m.list.every(x => x && MISSIONS.some(t => t.id === x.id) && x.goal > 0 && x.reward > 0)) {
+      s.missions = { day: m.day, list: m.list.map(x => ({ id: x.id, ev: findById(MISSIONS, x.id).ev, label: String(x.label), goal: count(x.goal), reward: count(x.reward), progress: Math.min(count(x.progress), count(x.goal)), claimed: x.claimed === true })) };
+    }
+    return s;
+  }
+
+  function buy(save, cat, id) {
+    const item = SHOP[cat] && SHOP[cat].find(i => i.id === id);
+    if (!item || save.owned[cat].includes(id) || save.coins < item.price) return false;
+    save.coins -= item.price;
+    save.owned[cat].push(id);
+    return true;
+  }
+
+  function equip(save, cat, id) {
+    if (!save.owned[cat] || !save.owned[cat].includes(id)) return false;
+    save.eq[cat] = id;
+    return true;
+  }
+
   const KU = {
+    SHOES, KITS, BGS, SKINS, SHOP, MISSIONS, dateKey, dailyMissions, ensureMissions, missionEvent, claimMission,
+    defaultSave, loadSave, buy, equip,
     C, BALLS, findById, makeBall, footSegment, clamp, clampDt, stepBall, collideFoot, stepFrame,
     TRICKS, TrickTracker, trickMult, LEVELS, levelStars, collideBlock, targetHit, BLOCK_W, BLOCK_H, TARGET_R
   };

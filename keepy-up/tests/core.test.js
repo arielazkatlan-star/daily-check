@@ -191,3 +191,96 @@ test('ball collects a target it passes through', () => {
   assert.ok(KU.targetHit(KU.makeBall('classic', 250, 310), t, w));
   assert.equal(KU.targetHit(KU.makeBall('classic', 250, 500), t, w), false);
 });
+
+// ---------- Task 3: save, shop, missions ----------
+
+test('defaults own the free items and nothing else', () => {
+  const s = KU.defaultSave();
+  assert.equal(s.coins, 0);
+  for (const cat of Object.keys(KU.SHOP)) {
+    const free = KU.SHOP[cat].filter(i => i.price === 0).map(i => i.id);
+    assert.deepEqual(s.owned[cat], free, cat);
+    assert.equal(s.eq[cat], free[0], cat);
+  }
+});
+
+test('loadSave tolerates junk', () => {
+  assert.deepEqual(KU.loadSave('{bad'), KU.defaultSave());
+  assert.deepEqual(KU.loadSave(null), KU.defaultSave());
+  assert.deepEqual(KU.loadSave('42'), KU.defaultSave());
+  assert.equal(KU.loadSave('{"coins":-5}').coins, 0);
+  assert.equal(KU.loadSave('{"coins":"lots"}').coins, 0);
+});
+
+test('loadSave keeps coins and drops unknown ids', () => {
+  const raw = JSON.stringify({
+    coins: 500, best: 77,
+    owned: { ball: ['classic', 'beach', 'nope'] },
+    eq: { ball: 'nope', bg: 'park' },
+    levels: { L1: 3, L2: 9, ZZ: 2 }
+  });
+  const s = KU.loadSave(raw);
+  assert.equal(s.coins, 500);
+  assert.equal(s.best, 77);
+  assert.deepEqual(s.owned.ball, ['classic', 'beach']);
+  assert.equal(s.eq.ball, 'classic');
+  assert.deepEqual(s.levels, { L1: 3 });
+});
+
+test('dateKey is local YYYY-MM-DD', () => {
+  assert.equal(KU.dateKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+});
+
+test('daily missions are stable for a day and distinct', () => {
+  const a = KU.dailyMissions('2026-12-17'), b = KU.dailyMissions('2026-12-17');
+  assert.deepEqual(a, b);
+  assert.equal(a.length, 3);
+  assert.equal(new Set(a.map(m => m.id)).size, 3);
+  for (const m of a) { assert.equal(m.progress, 0); assert.equal(m.claimed, false); assert.ok(m.goal > 0 && m.reward > 0); }
+});
+
+test('missionEvent caps progress and resets on a new day', () => {
+  const s = KU.defaultSave();
+  KU.missionEvent(s, 'juggles', 0, '2026-12-17');
+  const evs = s.missions.list.map(m => m.ev);
+  const ev = evs.find(e => e !== 'points') || evs[0];
+  KU.missionEvent(s, ev, 100000, '2026-12-17');
+  const m = s.missions.list.find(x => x.ev === ev);
+  assert.equal(m.progress, m.goal);
+  KU.missionEvent(s, ev, 1, '2026-12-18');
+  assert.equal(s.missions.day, '2026-12-18');
+  assert.ok(s.missions.list.every(x => x.progress <= 1));
+});
+
+test('points mission keeps the best single run', () => {
+  const s = KU.defaultSave();
+  s.missions = { day: '2026-12-17', list: [{ id: 'points', ev: 'points', label: 'x', goal: 50, reward: 90, progress: 0, claimed: false }] };
+  KU.missionEvent(s, 'points', 30, '2026-12-17');
+  KU.missionEvent(s, 'points', 20, '2026-12-17');
+  assert.equal(s.missions.list[0].progress, 30);
+});
+
+test('claimMission pays once, only when done', () => {
+  const s = KU.defaultSave();
+  s.missions = { day: '2026-12-17', list: [{ id: 'runs', ev: 'runs', label: 'x', goal: 3, reward: 30, progress: 2, claimed: false }] };
+  assert.equal(KU.claimMission(s, 0), false);
+  s.missions.list[0].progress = 3;
+  assert.equal(KU.claimMission(s, 0), true);
+  assert.equal(s.coins, 30);
+  assert.equal(KU.claimMission(s, 0), false);
+  assert.equal(s.coins, 30);
+});
+
+test('buy and equip', () => {
+  const s = KU.defaultSave();
+  const beach = KU.findById(KU.BALLS, 'beach');
+  assert.equal(KU.buy(s, 'ball', 'beach'), false);
+  s.coins = beach.price + 5;
+  assert.equal(KU.equip(s, 'ball', 'beach'), false);
+  assert.equal(KU.buy(s, 'ball', 'beach'), true);
+  assert.equal(s.coins, 5);
+  assert.ok(s.owned.ball.includes('beach'));
+  assert.equal(KU.buy(s, 'ball', 'beach'), false);
+  assert.equal(KU.equip(s, 'ball', 'beach'), true);
+  assert.equal(s.eq.ball, 'beach');
+});
