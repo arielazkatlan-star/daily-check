@@ -1,0 +1,115 @@
+// Browser smoke test for Keepy Up. Usage: node keepy-up/tests/smoke.mjs [screenshot-dir]
+import { createRequire } from 'node:module';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const url = pathToFileURL(path.join(here, '..', 'index.html')).href;
+const out = process.argv[2] || here;
+
+let failed = 0;
+const ok = m => console.log('ok -', m);
+const fail = m => { console.log('not ok -', m); failed++; };
+const check = (cond, m) => (cond ? ok(m) : fail(m));
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('pageerror', e => errors.push(String(e)));
+page.on('console', m => {
+  if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|Failed to load resource|ERR_/.test(m.text())) errors.push(m.text());
+});
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => window.KUdebug && document.querySelector('#home.on'), null, { timeout: 5000 });
+  check((await page.textContent('#home h1')).trim() === 'Keepy Up', 'home shows "Keepy Up"');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(out, 'home.png') });
+
+  // Endless run, juggled by a simple autopilot through real mouse drags.
+  await page.click('#playBtn');
+  await page.waitForFunction(() => KUdebug.state.screen === 'play');
+  const vp = page.viewportSize();
+  let mx = vp.width / 2, my = vp.height * 0.75;
+  await page.mouse.move(mx, my);
+  await page.mouse.down();
+  for (let i = 0; i < 200; i++) {
+    const s = await page.evaluate(() => {
+      const g = KUdebug.state;
+      return { bx: g.ball.x, by: g.ball.y, bvy: g.ball.vy, fx: g.foot.x, fy: g.foot.y, scale: KUdebug.scale, over: !!(g.run && g.run.over) };
+    });
+    if (s.over) break;
+    const wantY = s.bvy > 0 && s.by > 600 ? 770 : 805;
+    mx = Math.min(vp.width - 2, Math.max(2, mx + (s.bx - s.fx) * s.scale));
+    my = Math.min(vp.height - 2, Math.max(2, my + (wantY - s.fy) * s.scale));
+    await page.mouse.move(mx, my);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+  const touches = await page.evaluate(() => (KUdebug.state.run ? KUdebug.state.run.touches : -1));
+  check(touches >= 1, `mouse drag juggles the ball (${touches} touches)`);
+  await page.screenshot({ path: path.join(out, 'play.png') });
+
+  // A second finger must not move the foot.
+  const mt = await page.evaluate(() => {
+    KUdebug.start('endless');
+    const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), g = KUdebug.state;
+    const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true, isPrimary: id === 11 }));
+    const start = { x: g.target.x, y: g.target.y };
+    ev('pointerdown', 11, 100, 600); ev('pointermove', 11, 140, 600);
+    const before = { x: g.target.x, y: g.target.y };
+    ev('pointerdown', 12, 300, 300); ev('pointermove', 12, 200, 250); ev('pointermove', 12, 50, 200);
+    const after = { x: g.target.x, y: g.target.y };
+    ev('pointerup', 12, 50, 200); ev('pointerup', 11, 140, 600);
+    return { start, before, after };
+  });
+  check(mt.before.x > mt.start.x + 1, 'first finger moves the foot');
+  check(mt.after.x === mt.before.x && mt.after.y === mt.before.y, 'second finger is ignored');
+
+  // Resizing mid-run keeps the ball and foot inside the field.
+  await page.setViewportSize({ width: 900, height: 500 });
+  await page.waitForTimeout(300);
+  const inside = await page.evaluate(() => {
+    const g = KUdebug.state, w = KUdebug.world;
+    return g.ball.x >= g.ball.r - 0.01 && g.ball.x <= w.w - g.ball.r + 0.01 && g.foot.x >= 0 && g.foot.x <= w.w;
+  });
+  check(inside, 'resize keeps ball and foot inside the field');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
+
+  // Leaving the app pauses the run.
+  const paused = await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return KUdebug.state.screen;
+  });
+  check(paused === 'pause', 'hidden page pauses the run');
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); });
+
+  // Level and shop screens render.
+  await page.evaluate(() => KUdebug.start('level', 'L21'));
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(out, 'level.png') });
+  check(await page.evaluate(() => KUdebug.state.run.blocks.length === 6), 'blocks level has its blocks');
+  await page.evaluate(() => KUdebug.home());
+  await page.click('#shopBtn');
+  await page.waitForSelector('#shop.on .item');
+  check((await page.$$('#shop .item')).length === 10, 'shop lists 10 balls');
+  await page.screenshot({ path: path.join(out, 'shop.png') });
+  await page.evaluate(() => KUdebug.home());
+  await page.click('#levelsBtn');
+  await page.waitForSelector('#levels.on .lvt');
+  check((await page.$$('#levels .lvt')).length === 30, 'level select shows 30 levels');
+  await page.screenshot({ path: path.join(out, 'levels.png') });
+
+  check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+} catch (e) {
+  fail('crashed: ' + e.message);
+} finally {
+  await browser.close();
+}
+console.log(failed ? `# fail ${failed}` : '# all passed');
+process.exit(failed ? 1 : 0);

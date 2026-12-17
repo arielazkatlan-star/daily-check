@@ -22,7 +22,28 @@ test('stationary foot bounce is low', () => {
   const hit = KU.collideFoot(b, foot);
   assert.ok(hit, 'expected a hit');
   assert.ok(hit.counts);
-  assert.ok(b.vy < -KU.C.MIN_KICK + 1e-9 && b.vy > -1300, `vy ${b.vy}`);
+  // No help from a still foot: the ball comes back at E × its speed, so it dies out.
+  assert.ok(b.vy < -700 && b.vy > -900, `vy ${b.vy}`);
+});
+
+test('gentle lift gets the minimum kick', () => {
+  const foot = still(250, 800);
+  foot.vy = -200;
+  const b = KU.makeBall('classic', 250, 800 - KU.C.FOOT_R - 42 + 2);
+  b.vy = 300;
+  const hit = KU.collideFoot(b, foot);
+  assert.ok(hit && hit.counts);
+  assert.ok(b.vy <= -KU.C.MIN_KICK + 1e-9, `vy ${b.vy}`);
+});
+
+test('ball resting on a still foot is not a touch', () => {
+  const foot = still(250, 800);
+  const b = KU.makeBall('classic', 250, 800 - KU.C.FOOT_R - 42 + 2);
+  b.vy = 40;
+  const hit = KU.collideFoot(b, foot);
+  assert.ok(hit, 'still in contact');
+  assert.equal(hit.counts, false);
+  assert.ok(b.vy > -100, `vy ${b.vy}`);
 });
 
 test('rising foot kicks high', () => {
@@ -283,4 +304,8 @@ test('buy and equip', () => {
   assert.equal(KU.buy(s, 'ball', 'beach'), false);
   assert.equal(KU.equip(s, 'ball', 'beach'), true);
   assert.equal(s.eq.ball, 'beach');
+});
+
+test('level targets and blocks stay clear of the score at the top', () => {
+  for (const l of KU.LEVELS) for (const it of l.items || []) assert.ok(it.y >= 0.2 && it.y <= 0.6, `${l.id} y=${it.y}`);
 });

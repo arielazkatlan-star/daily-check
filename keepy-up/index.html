@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keepy Up</title>
+<meta name="claude:search" content="Keepy Up is a soccer juggling game: hold and drag to move your foot and keep the ball in the air as long as you can. Do tricks like around the world and sky kicks, clear 30 levels of targets and blocks, finish daily missions, and spend coins on new balls, boots, kits and fields. A free keepy-uppy arcade game for phone and desktop with no ads.">
+<meta name="theme-color" content="#0d3b2a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--pitch:#0d3b2a;--card:#165a40;--card2:#1d6b4d;--ink:#fff;--muted:#c4e3d2;--acc:#ffd23f;--acc2:#c99a00;--deep:#04170f;
+  --disp:'Lilita One','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:#0a2e21 repeating-linear-gradient(90deg,#0b3527 0 64px,#0a2e21 64px 128px);color:var(--ink);font:700 16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;height:100%;width:min(100vw,62vh);margin:0 auto;overflow:hidden;box-shadow:0 0 60px #0009}
+@supports (height:100dvh){#stage{width:min(100vw,62dvh)}}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1,h2{font-family:var(--disp);font-weight:400;margin:0;line-height:1.05}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;gap:12px;
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.screen.on{display:flex}
+.dim{background:#04170fb8;justify-content:center}
+.panel{background:var(--pitch);overflow-y:auto;touch-action:pan-y}
+.grow{flex:1}
+
+.btn{font:22px/1 var(--disp);letter-spacing:.3px;border:0;border-radius:18px;padding:12px 20px;min-height:52px;background:var(--acc);color:#2a1d00;box-shadow:0 5px 0 var(--acc2);display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 var(--acc2)}
+.btn.big{width:min(100%,320px);font-size:32px;min-height:70px;border-radius:22px}
+.btn.alt{background:#fff;color:var(--pitch);box-shadow:0 5px 0 #9fc4b1}
+.btn.alt:active:not(:disabled){box-shadow:0 2px 0 #9fc4b1}
+.btn.sm{font-size:18px;min-height:44px;padding:8px 12px;border-radius:14px;box-shadow:0 4px 0 var(--acc2)}
+.btn.sm.alt{box-shadow:0 4px 0 #9fc4b1}
+.btn.ok{background:transparent;color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.btn:disabled:not(.ok){opacity:.5}
+.row{display:flex;gap:10px;width:min(100%,360px)}
+.row>*{flex:1}
+.pill{background:#04170f99;border-radius:99px;padding:6px 14px;min-height:40px;display:inline-flex;align-items:center;gap:7px;font-weight:800}
+.coin::before{content:'';flex:none;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#fff6c4,#ffd23f 45%,#d39f00);box-shadow:inset 0 0 0 2px #a87b00}
+.badge{position:absolute;top:-8px;right:-6px;min-width:24px;height:24px;border-radius:12px;background:#ff4d4d;color:#fff;font:15px/24px var(--disp);padding:0 6px;box-shadow:0 2px 0 #0004}
+.badge[hidden]{display:none}
+
+/* home */
+#home{background:linear-gradient(#04170fcc,#04170f00 30%,#04170f00 58%,#04170fd9 82%)}
+.bar{display:flex;align-items:center;justify-content:space-between;width:min(100%,560px);gap:8px}
+.logo{font-size:56px;margin-top:4vh;color:#fff;text-shadow:0 5px 0 #0b3d29,0 10px 24px #0007;transform:rotate(-3deg)}
+.tag{margin:-4px 0 0;color:var(--acc);font:20px var(--disp);text-shadow:0 2px 0 #0007}
+.toggles{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.toggle{min-height:44px;border-radius:99px;border:2px solid #ffffff55;background:#04170f80;padding:6px 14px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.toggle[aria-pressed=false]{opacity:.6}
+.toggle svg{width:20px;height:20px}
+
+/* hud */
+#hud{position:absolute;inset:0;pointer-events:none;display:none}
+#hud.on{display:block}
+#pauseBtn{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:48px;height:48px;border-radius:50%;border:0;background:#04170f80;display:grid;place-items:center}
+#pauseBtn svg{width:22px;height:22px}
+#scoreBox{position:absolute;left:64px;right:64px;top:max(8px,env(safe-area-inset-top));text-align:center}
+#score{font:76px/1 var(--disp);color:#fff;text-shadow:0 4px 0 #0006,0 0 20px #0004}
+#score.bump{animation:bump .16s ease-out}
+@keyframes bump{50%{transform:scale(1.18)}}
+#hudSub{font-weight:800;text-shadow:0 1px 3px #000a}
+#mult{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:var(--acc);color:#2a1d00;font:16px var(--disp)}
+#mult[hidden]{display:none}
+#goal{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));background:#04170f99;border-radius:14px;padding:7px 12px;font:17px var(--disp);text-align:right;max-width:44%}
+#goal[hidden]{display:none}
+#hint{position:absolute;left:16px;right:16px;top:50%;text-align:center;font:26px/1.1 var(--disp);text-shadow:0 3px 0 #0007;transition:opacity .4s}
+#hint small{display:block;margin-top:6px;font:800 16px Nunito,system-ui,sans-serif;opacity:.92}
+#hint.off{opacity:0}
+
+/* cards */
+.card{background:var(--pitch);border-radius:26px;padding:22px 18px;width:min(100%,360px);display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;box-shadow:0 14px 40px #000a;border:2px solid #ffffff1f}
+.card h2{font-size:38px}
+.card .btn.big{width:100%}
+.card .row{width:100%}
+.num{font:84px/1 var(--disp);color:var(--acc);text-shadow:0 4px 0 #0005}
+.sub{margin:0;color:var(--muted)}
+.earn{font:24px var(--disp);display:flex;justify-content:center}
+.stars{display:flex;gap:6px;justify-content:center}
+.stars svg{width:46px;height:46px}
+.stars.sm svg{width:15px;height:15px}
+
+/* levels */
+.panel h2{font-size:34px}
+.back{min-height:44px;border:0;border-radius:14px;background:#ffffff1a;padding:6px 12px 6px 6px;font-weight:800;display:inline-flex;align-items:center;gap:2px}
+.back svg{width:24px;height:24px}
+.lvgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(100%,520px)}
+.lvt{aspect-ratio:1/1.12;border:0;border-radius:16px;background:var(--card);box-shadow:0 4px 0 #0a2a1d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px}
+.lvt b{font:26px/1 var(--disp);font-weight:400}
+.lvt svg.k{width:20px;height:20px;opacity:.85}
+.lvt.done{background:var(--card2)}
+.lvt:disabled{background:#0a2e21;box-shadow:none;opacity:.7}
+.sec{width:min(100%,520px);color:var(--muted);margin:4px 0 -4px}
+
+/* shop */
+.tabs{display:flex;gap:6px;width:min(100%,560px)}
+.tab{flex:1;min-height:44px;border-radius:14px;border:0;background:#ffffff14;font:18px var(--disp)}
+.tab[aria-selected=true]{background:#fff;color:var(--pitch)}
+.skins{display:flex;gap:10px;align-items:center;width:min(100%,560px);flex-wrap:wrap}
+.skins[hidden]{display:none}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 2px #ffffff40}
+.sw[aria-pressed=true]{border-color:var(--acc)}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;width:min(100%,560px)}
+.item{background:var(--card);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:6px;text-align:center}
+.item.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.item canvas{width:100%;aspect-ratio:4/3;border-radius:12px;background:#0b3324;display:block}
+.item .nm{font:19px/1.1 var(--disp)}
+.item .nt{font-size:13px;color:var(--muted);margin-top:-4px}
+.item .grow{min-height:0}
+
+/* missions */
+.mis{background:var(--card);border-radius:18px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;width:min(100%,520px)}
+.mt{font:20px/1.1 var(--disp)}
+.mr{margin-top:4px;display:flex;font-weight:800;color:var(--acc)}
+.bo{height:12px;border-radius:99px;background:#0a2e21;overflow:hidden}
+.bi{height:100%;background:var(--acc);border-radius:99px}
+.mp{font-weight:800;color:var(--muted);text-align:right}
+.claimed{color:var(--muted);font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,520px)}
+.stats div{background:#0a2e21;border-radius:16px;padding:12px}
+.stats b{display:block;font:32px/1 var(--disp);font-weight:400;color:var(--acc)}
+.stats span{color:var(--muted)}
+.note{color:var(--muted);margin:0}
+
+#toast{position:absolute;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 74px));transform:translate(-50%,-12px);background:#fff;color:var(--pitch);border-radius:16px;padding:10px 16px;font-weight:800;box-shadow:0 8px 24px #0006;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100% - 32px);text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#score.bump{animation:none}#toast,#hint{transition:none}.logo{transform:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="Soccer field with a ball and your foot"></canvas>
+
+  <div id="hud">
+    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+    <div id="scoreBox"><div id="score">0</div><div id="hudSub">Best 0</div><div id="mult" hidden>Tricks x2</div></div>
+    <div id="goal" hidden></div>
+    <div id="hint">Hold and drag to move your foot<small>Keep the ball off the ground</small></div>
+  </div>
+
+  <section id="home" class="screen" aria-label="Home">
+    <div class="bar"><span class="pill coin" id="homeCoins">0</span><span class="pill" id="homeBest">Best 0</span></div>
+    <h1 class="logo">Keepy Up</h1>
+    <p class="tag">Soccer juggling</p>
+    <div class="grow"></div>
+    <button id="playBtn" class="btn big">Play</button>
+    <div class="row">
+      <button id="levelsBtn" class="btn alt sm">Levels</button>
+      <button id="shopBtn" class="btn alt sm">Shop</button>
+      <button id="missionsBtn" class="btn alt sm">Missions<span id="mBadge" class="badge" hidden></span></button>
+    </div>
+    <div class="toggles">
+      <button id="soundBtn" class="toggle" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Sound on</span></button>
+      <button id="vibeBtn" class="toggle" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 9v6M20 9v6"/></svg><span>Vibration on</span></button>
+    </div>
+  </section>
+
+  <section id="pause" class="screen dim" aria-label="Paused">
+    <div class="card">
+      <h2>Paused</h2>
+      <button id="resumeBtn" class="btn big">Resume</button>
+      <div class="row"><button id="restartBtn" class="btn alt sm">Restart</button><button id="pauseHomeBtn" class="btn alt sm">Home</button></div>
+    </div>
+  </section>
+
+  <section id="over" class="screen dim" aria-label="Run over"><div class="card" id="overCard"></div></section>
+
+  <section id="levels" class="screen panel" aria-label="Levels">
+    <div class="bar"><button class="back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button><h2>Levels</h2><span class="pill" id="lvStars">0</span></div>
+    <p class="sec">Clear a level to open the next one. Fewer touches or more tricks earn more stars.</p>
+    <div id="lvGrid" class="lvgrid"></div>
+  </section>
+
+  <section id="shop" class="screen panel" aria-label="Shop">
+    <div class="bar"><button class="back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button><h2>Shop</h2><span class="pill coin" id="shopCoins">0</span></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="skins" id="skins" hidden></div>
+    <div id="shopGrid" class="shopgrid"></div>
+  </section>
+
+  <section id="missions" class="screen panel" aria-label="Missions">
+    <div class="bar"><button class="back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button><h2>Missions</h2><span class="pill coin" id="misCoins">0</span></div>
+    <div id="mList" style="display:contents"></div>
+    <p class="note">New missions every day.</p>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="core.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

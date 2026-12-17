@@ -16,6 +16,8 @@
     SUBSTEPS: 4,        // minimum physics substeps per frame
     SUB_HZ: 240,        // substep rate
     TOUCH_COOLDOWN: 0.12,
+    TOUCH_MIN: 250,     // slower contacts are resting, not juggling
+    LIFT: 150,          // foot speed upward that counts as a lift
     WALL_E: 0.8
   };
 
@@ -107,13 +109,15 @@
     ball.spin += (rt / ball.r) * 0.6;
 
     const u = t * 2 - 1; // -1 heel … +1 toe
+    let lifted = false;
     if (ny < -0.5) {
-      ball.vx += u * 250;
-      if (ball.vy > -C.MIN_KICK) ball.vy = -C.MIN_KICK;
+      ball.vx += u * 250 * Math.min(1, -vn / 600);
+      // A foot moving up gives at least a small pop; a still foot gives nothing.
+      if (fvy < -C.LIFT && ball.vy > -C.MIN_KICK) { ball.vy = -C.MIN_KICK; lifted = true; }
     }
     if (ball.vy < -C.MAX_UP) ball.vy = -C.MAX_UP;
     ball.vx = clamp(ball.vx, -C.MAX_SIDE, C.MAX_SIDE);
-    return { nx, ny, u, counts: ny < -0.2, cx, cy };
+    return { nx, ny, u, counts: ny < -0.2 && (-vn > C.TOUCH_MIN || lifted), cx, cy };
   }
 
   // One rendered frame: the foot moves from `from` to `to` ({x,y,ang}) while
@@ -185,8 +189,11 @@
   const BLOCK_W = 84, BLOCK_H = 34, TARGET_R = 46;
 
   const J = (goal, stars = [1, 3]) => ({ kind: 'juggle', goal, starBy: 'tricks', stars });
-  const T = (pts, stars) => ({ kind: 'targets', goal: pts.length, items: pts.map(([x, y]) => ({ x, y })), starBy: 'touches', stars });
-  const B = (bl, stars) => ({ kind: 'blocks', goal: bl.length, items: bl.map(([x, y, hp = 1]) => ({ x, y, hp })), starBy: 'touches', stars });
+  // Layout heights below are written 0.12…0.55; they are squeezed into 0.22…0.56
+  // so nothing sits under the score at the top of the screen.
+  const ly = y => Math.round((0.12 + y * 0.8) * 1000) / 1000;
+  const T = (pts, stars) => ({ kind: 'targets', goal: pts.length, items: pts.map(([x, y]) => ({ x, y: ly(y) })), starBy: 'touches', stars });
+  const B = (bl, stars) => ({ kind: 'blocks', goal: bl.length, items: bl.map(([x, y, hp = 1]) => ({ x, y: ly(y), hp })), starBy: 'touches', stars });
   const K = (trick, goal, stars) => ({ kind: 'tricks', trick, goal, starBy: 'touches', stars });
 
   const LEVELS = [
