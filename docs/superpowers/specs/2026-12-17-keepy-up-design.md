@@ -71,5 +71,3 @@ easiest to control by hand.
 - 30 handcrafted levels built from four objective types.
 - Ball variants: normal, beach (floaty, big), tennis (small, bouncy), heavy
   (falls fast), and cosmetic ones.
-</content>
-</invoke>
