@@ -90,3 +90,29 @@ cartoon" and "Clean minimal". Gameplay does not change.
 - Interface: broadcast-style condensed type (Saira Condensed + Saira),
   dark translucent panels, white primary buttons, gold only for coins and
   stars.
+
+## v3: a whole player (2026-12-17)
+
+**Why:** the user saw the close-up leg and said it isn't what they asked for: they want a player on the
+pitch, the ability to control his leg, and a ball — like the original game. They asked us to just build
+it ("not that difficult … do it better"), so no more questions.
+
+**Approaches considered**
+- *Whole player, body follows the foot (chosen).* The camera pulls back to show a full footballer side on.
+  You drag his foot; hip, knee and ankle bend to follow (two-bone IK). When the foot goes past what the
+  leg can reach, or too close to his body, he hops along to keep the ball in front of him, so the whole
+  field stays playable and levels with targets and blocks still work.
+- *Whole player standing still.* Simpler, but the foot could only reach a small half circle in front of
+  him and any ball that drifts sideways is lost. Levels spread across the field would break.
+- *Close-up leg (v2).* Rejected by the user.
+
+**Decisions (our calls)**
+- Player about 600 units tall in the 1000-unit field, standing on the ground at 940; ball sizes unchanged,
+  so the ball is a little bigger than his head, as in real life.
+- The ball bounces off his foot, shin, thigh, chest and head. Every clean touch counts as a juggle. A
+  header, a knee up and a chest touch are also small tricks (+2, +1, +2). Only a lifting foot or leg gives
+  the extra "pop"; the head and chest just bounce, so nothing juggles by itself.
+- The body keeps the ball in front: the foot stays far enough ahead of the hip that the knee never sits
+  over the ball's path.
+- Kits now include a shirt (and stripes or hoops for some), so the shop shows the whole player.
+- Controls, levels, coins, missions and saves stay as they are.
