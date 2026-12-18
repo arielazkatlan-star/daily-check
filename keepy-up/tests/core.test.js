@@ -26,14 +26,18 @@ test('stationary foot bounce is low', () => {
   assert.ok(b.vy < -700 && b.vy > -900, `vy ${b.vy}`);
 });
 
-test('a deliberate lift gets the minimum kick', () => {
-  const foot = still(250, 800);
-  foot.vy = -KU.C.LIFT - 80;
-  const b = KU.makeBall('classic', 250, 800 - KU.C.FOOT_R - 42 + 2);
-  b.vy = 300;
-  const hit = KU.collideFoot(b, foot);
-  assert.ok(hit && hit.counts);
-  assert.ok(b.vy <= -KU.C.MIN_KICK + 1e-9, `vy ${b.vy}`);
+test('a faster swipe kicks harder', () => {
+  const kick = fvy => {
+    const foot = still(250, 800);
+    foot.vy = fvy;
+    const b = KU.makeBall('classic', 250, 800 - KU.C.FOOT_R - 42 + 2);
+    b.vy = 1500;
+    KU.collideFoot(b, foot);
+    assert.ok(b.vy >= -KU.C.MAX_UP - 1e-9, `vy ${b.vy}`);
+    return b.vy;
+  };
+  const soft = kick(-1400), hard = kick(-2200);
+  assert.ok(hard < soft - 600, `soft ${soft} hard ${hard}`);
 });
 
 test('ball resting on a still foot is not a touch', () => {
@@ -439,13 +443,51 @@ test('moving the foot right sends the ball right', () => {
   assert.ok(b.vx > 0, `vx ${b.vx}`);
 });
 
-test('a slow lift no longer pops the ball', () => {
-  const foot = { x: 300, y: 800, vx: 0, vy: -150, ang: 0 };
+test('gravity is real for his size', () => {
+  // He is about 614 units tall, a 1.8 m player: 9.81 m/s² in those units.
+  assert.ok(Math.abs(KU.C.G / (9.81 * 614 / 1.8) - 1) < 0.02, `G ${KU.C.G}`);
+});
+
+test('a soft touch gives a soft bounce', () => {
+  // A gently rising boot under a slow ball: restitution and the boot's speed, no free pop.
+  const foot = { x: 300, y: 800, vx: 0, vy: -300, ang: 0 };
   const b = KU.makeBall('classic', 300, 800 - KU.C.FOOT_R - r0() + 2);
   b.vy = 200;
-  const hit = KU.collideFoot(b, foot);
-  assert.ok(hit, 'touched');
-  assert.ok(b.vy > -KU.C.MIN_KICK * 0.9, `vy ${b.vy}`);
+  KU.collideFoot(b, foot);
+  assert.ok(b.vy > -700 && b.vy < -300, `vy ${b.vy}`);
+});
+
+const landOn = (x, vy) => {
+  const b = KU.makeBall('classic', x, 800 - KU.C.FOOT_R - r0() + 2);
+  b.vy = vy; b.vx = 0; b.spin = 0;
+  KU.collideFoot(b, { x: 300, y: 800, vx: 0, vy: 0, ang: 0 });
+  return b;
+};
+
+test('a ball landing near the toe glances off toward the toe', () => {
+  assert.ok(landOn(320, 1500).vx > 60, 'right of the middle goes right');
+  assert.ok(landOn(280, 1500).vx < -60, 'left of the middle goes left');
+  assert.ok(Math.abs(landOn(300, 1500).vx) < 1e-6, 'the middle goes straight up');
+});
+
+test('glancing off the instep scales with the landing speed', () => {
+  const slow = landOn(320, 600), fast = landOn(320, 1800);
+  const a = slow.vx / -slow.vy, b = fast.vx / -fast.vy;
+  assert.ok(Math.abs(a / b - 1) < 0.1, `slow ${a} fast ${b}`);
+});
+
+test('a kick gives the ball backspin you can see', () => {
+  const b = landOn(300, 1500);
+  assert.ok(b.roll > 0, `roll ${b.roll}`);
+  KU.stepBall(b, 0.1, W);
+  assert.ok(b.rollAng > 0, `rollAng ${b.rollAng}`);
+});
+
+test('screen edges bounce the ball back softly', () => {
+  const b = KU.makeBall('classic', W.w + 10, 500);
+  b.vx = 1000; b.vy = 0;
+  KU.stepBall(b, 0.001, W);
+  assert.ok(Math.abs(b.vx + 500) < 5, `vx ${b.vx}`);
 });
 
 test('every kit dresses the whole player', () => {

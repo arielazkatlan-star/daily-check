@@ -5,23 +5,22 @@
   'use strict';
 
   const C = {
-    G: 2750,            // gravity, units/s²
+    G: 3350,            // gravity, units/s²: 9.81 m/s² for a 1.8 m player 614 units tall
     FOOT_HALF: 26,      // half width of the boot's contact capsule (seen from the front)
     FOOT_R: 14,         // capsule radius
     E: 0.5,             // ball-foot restitution
-    MIN_KICK: 900,      // upward speed a deliberate kick always gives
-    MAX_UP: 2900,       // fastest upward speed after a kick
-    MAX_SIDE: 1400,     // fastest sideways speed after a kick
-    FOOT_VMAX: 1400,    // foot speed used in a kick, capped
+    INSTEP: 0.14,       // the top of the boot is rounded: its slope at the toe and heel, in radians
+    MAX_UP: 4500,       // safety limits on the ball's speed, well above a real kick
+    MAX_SIDE: 2500,
+    FOOT_VMAX: 2200,    // fastest a boot moves into the ball (about 6.5 m/s)
     SUBSTEPS: 4,        // minimum physics substeps per frame
     SUB_HZ: 240,        // substep rate
     TOUCH_COOLDOWN: 0.12,
     TOUCH_MIN: 250,     // slower contacts are resting, not juggling
-    LIFT: 220,          // foot speed upward that counts as a deliberate kick
     MU: 0.35,           // friction between ball and boot
     MAGNUS: 0.006,      // sideways push from spin
     AIR: 0.00004,       // air drag that grows with speed
-    WALL_E: 0.8
+    WALL_E: 0.5
   };
 
   // Ball types. g = gravity scale, bounce = restitution scale, drag = air drag per second.
@@ -45,7 +44,7 @@
 
   function makeBall(type, x, y) {
     const t = findById(BALLS, type);
-    return { x, y, vx: 0, vy: 0, r: t.r, spin: 0, ang: 0, g: t.g, bounce: t.bounce, drag: t.drag, type: t.id };
+    return { x, y, vx: 0, vy: 0, r: t.r, spin: 0, ang: 0, roll: 0, rollAng: 0, g: t.g, bounce: t.bounce, drag: t.drag, type: t.id };
   }
 
   function footSegment(foot) {
@@ -70,6 +69,8 @@
     ball.y += ball.vy * dt;
     ball.ang += ball.spin * dt;
     ball.spin *= 1 - 0.4 * dt;
+    ball.rollAng += ball.roll * dt;
+    ball.roll *= 1 - 0.4 * dt;
     if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * C.WALL_E; ev.wall = true; }
     else if (ball.x > world.w - ball.r) { ball.x = world.w - ball.r; ball.vx = -Math.abs(ball.vx) * C.WALL_E; ev.wall = true; }
     if (ball.y + ball.r >= world.ground) {
@@ -96,6 +97,11 @@
     else { nx /= d; ny /= d; }
     ball.x = cx + nx * min;
     ball.y = cy + ny * min;
+    // The top of the boot is rounded like an instep: toward the toe or heel its
+    // surface slopes, so the ball leaves at that slope. (On the end caps u stays
+    // at ±1 and the cap's own curve takes over, so the surface has no corner.)
+    const u = t * 2 - 1, th = u * C.INSTEP, c = Math.cos(th), sn = Math.sin(th);
+    [nx, ny] = [nx * c - ny * sn, nx * sn + ny * c];
 
     let fvx = v.ax + (v.bx - v.ax) * t, fvy = v.ay + (v.by - v.ay) * t;
     const fs = Math.hypot(fvx, fvy), vmax = C.FOOT_VMAX;
@@ -104,7 +110,7 @@
     const vn = rvx * nx + rvy * ny;
     if (vn >= 0) return null;
 
-    const e = Math.min(0.95, C.E * ball.bounce);
+    const e = Math.min(0.95, C.E * ball.bounce), vy0 = ball.vy;
     const jn = -(1 + e) * vn;
     ball.vx += jn * nx;
     ball.vy += jn * ny;
@@ -117,16 +123,11 @@
     ball.vy += jt * ty;
     ball.spin -= (1.5 * jt) / ball.r;
 
-    const u = t * 2 - 1; // -1 heel … +1 toe
-    let lifted = false;
-    if (ny < -0.5) {
-      ball.vx += u * 250 * Math.min(1, -vn / 600);
-      // A boot moving up gives at least a small pop; a still one gives nothing.
-      if (fvy < -C.LIFT && ball.vy > -C.MIN_KICK) { ball.vy = -C.MIN_KICK; lifted = true; }
-    }
+    // An instep kick brushes up the back of the ball: backspin, top turning away from you.
+    if (ny < -0.5) ball.roll = (0.2 * Math.abs(ball.vy - vy0)) / ball.r;
     if (ball.vy < -C.MAX_UP) ball.vy = -C.MAX_UP;
     ball.vx = clamp(ball.vx, -C.MAX_SIDE, C.MAX_SIDE);
-    return { nx, ny, u, counts: ny < -0.2 && (-vn > C.TOUCH_MIN || lifted), cx, cy, part: 'foot' };
+    return { nx, ny, u, counts: ny < -0.2 && -vn > C.TOUCH_MIN, cx, cy, part: 'foot' };
   }
 
   // Ball against the shoe.
