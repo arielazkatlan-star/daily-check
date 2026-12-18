@@ -58,6 +58,10 @@ h1,h2{font-family:var(--disp);font-weight:800;margin:0;line-height:1.02;letter-s
 #hud.on{display:block}
 #pauseBtn{pointer-events:auto;position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:46px;height:46px;border-radius:50%;border:0;background:rgba(7,13,26,.55);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center}
 #pauseBtn svg{width:18px;height:18px}
+#footBtn{pointer-events:auto;position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;background:rgba(7,13,26,.6);box-shadow:inset 0 0 0 1px var(--line);color:#fff;display:grid;place-items:center;align-content:center;gap:1px;font:700 11px/1 var(--body);touch-action:none;-webkit-tap-highlight-color:transparent}
+#footBtn svg{width:24px;height:24px}
+#footBtn:active{background:rgba(7,13,26,.85);transform:scale(.96)}
+#footBtn:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
 #scoreBox{position:absolute;left:64px;right:64px;top:max(6px,env(safe-area-inset-top));text-align:center}
 #score{font:800 96px/1 var(--disp);letter-spacing:-.02em;text-shadow:0 4px 24px rgba(0,0,0,.55)}
 #score.bump{animation:bump .16s ease-out}
@@ -135,7 +139,8 @@ h1,h2{font-family:var(--disp);font-weight:800;margin:0;line-height:1.02;letter-s
     <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
     <div id="scoreBox"><div id="score">0</div><div id="hudSub">Best 0</div><div id="mult" hidden>Tricks x2</div></div>
     <div id="goal" hidden></div>
-    <div id="hint">Hold and drag to move your foot<small>Keep the ball off the ground</small></div>
+    <div id="hint">Hold and drag to move your foot<small>Switch feet with the button or a second finger</small></div>
+    <button id="footBtn" aria-label="Switch foot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/></svg><span>Switch</span></button>
   </div>
 
   <section id="home" class="screen" aria-label="Home">

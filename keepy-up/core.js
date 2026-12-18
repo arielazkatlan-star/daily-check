@@ -163,9 +163,9 @@
   // ---------- the player ----------
 
   // A footballer about 600 units tall facing you, standing on the ground at 940.
-  // x runs across the screen, y down, z toward you. He juggles with whichever foot
-  // is on the ball's side (his right foot is on your left) and hops along when the
-  // ball goes further. The ball moves in a plane in front of him, so only the
+  // x runs across the screen, y down, z toward you. He juggles with one foot (his
+  // right foot is on your left) until the player switches, and steps along when the
+  // foot goes past its reach. The ball moves in a plane in front of him, so only the
   // kicking boot reaches it: it passes in front of his knees and face.
   // The camera looks down a little, so things nearer you sit lower on screen:
   // screen y = height y + PERSP × z. His feet stand on a line above the ball's ground.
@@ -182,12 +182,11 @@
     LOW: 890, TOP: 745,      // lowest and highest the juggling boot goes, on screen
     TORSO: 180, NECK: 18, HEAD_R: 37,
     OUT: 85, IN: 60,         // reach of a foot outward from its hip, and across his body
-    SWITCH: 12,              // push this far past a foot's reach across him to change feet
     REACH: 0.98,
     MIN_X: 70                // his middle stays this far inside the field
   };
 
-  function newBody(x, side = -1) { return { x, side, vx: 0, spd: 0, phase: 0, bob: 0, switched: false, cool: 0 }; }
+  function newBody(x, side = -1) { return { x, side, vx: 0, spd: 0, phase: 0, bob: 0 }; }
   function hipOf(body, side) { return { x: body.x + side * BODY.HIP_W, y: BODY.HIP_Y + body.bob }; }
 
   // Where a foot on `side` can go across, for a body at x.
@@ -229,29 +228,32 @@
   // Moving the foot sideways rolls the boot the same way, so the ball follows.
   function footTilt(vx) { return clamp(vx * 0.00011, -0.2, 0.2); }
 
-  // Picks the foot and hops the body so the foot can reach. aim is where the
-  // player is steering the foot (the finger), foot is where the boot is now.
-  function followBody(body, foot, dt, world, aim) {
-    const x0 = body.x, lo = BODY.MIN_X, hi = Math.max(BODY.MIN_X, world.w - BODY.MIN_X);
-    const t = aim || foot;
-    body.switched = false;
-    body.cool = Math.max(0, body.cool - dt);
-    if (body.cool <= 0) {
-      const [rl, rh] = footRange(body.x, body.side);
-      if (body.side < 0 ? t.x > rh + BODY.SWITCH : t.x < rl - BODY.SWITCH) { body.side = -body.side; body.switched = true; body.cool = 0.25; }
-    }
-    // Hop only when the foot goes past the outside of its reach (reachFoot holds
-    // it at the inside one). On a switch, stand so the new foot can reach the aim.
-    const s = body.side, f = body.switched ? t : foot;
-    const atOut = f.x - s * (BODY.HIP_W + BODY.OUT), atIn = f.x - s * (BODY.HIP_W - BODY.IN);
-    let x = s < 0 ? Math.min(body.x, atOut) : Math.max(body.x, atOut);
-    if (body.switched) x = s < 0 ? Math.max(x, atIn) : Math.min(x, atIn);
-    x = clamp(x, lo, hi);
-    body.x = x;
-    body.vx = dt > 0 ? (x - x0) / dt : 0;
-    body.spd += (Math.abs(body.vx) - body.spd) * Math.min(1, dt * 10);
-    body.phase += (Math.abs(x - x0) / 70) * Math.PI;
+  // How far out and across from his hip a foot at this height can go: OUT and IN,
+  // narrowed when the foot is low and the leg is nearly straight.
+  function reachAt(foot, hipY = BODY.HIP_Y) {
+    const a = ankleWorld(foot), R = (BODY.THIGH + BODY.SHIN) * BODY.REACH;
+    const flat2 = Math.max(0, R * R - a.z * a.z), dy = a.y - hipY;
+    const w = Math.sqrt(Math.max(0, flat2 - dy * dy));
+    return { out: Math.min(BODY.OUT, w), in: Math.min(BODY.IN, w) };
+  }
+
+  // Steps the body along so the juggling foot can reach where it is: he moves
+  // only when the foot goes past either side of its reach. He never changes feet
+  // here; that is the player's call.
+  function followBody(body, foot, dt, world) {
+    const x0 = body.x, lo = BODY.MIN_X, hi = Math.max(BODY.MIN_X, world.w - BODY.MIN_X), s = body.side;
+    const place = () => {
+      const r = reachAt(foot, BODY.HIP_Y + body.bob);
+      const atOut = foot.x - s * (BODY.HIP_W + r.out), atIn = foot.x - s * (BODY.HIP_W - r.in);
+      return clamp(clamp(body.x, Math.min(atOut, atIn), Math.max(atOut, atIn)), lo, hi);
+    };
+    body.x = place();
+    const moved = Math.abs(body.x - x0);
+    body.spd += ((dt > 0 ? moved / dt : 0) - body.spd) * Math.min(1, dt * 10);
+    body.phase += (moved / 70) * Math.PI;
     body.bob = -Math.abs(Math.sin(body.phase)) * 12 * Math.min(1, body.spd / 250);
+    body.x = place(); // the hop lifts his hip, which shortens the reach a little
+    body.vx = dt > 0 ? (body.x - x0) / dt : 0;
     return body;
   }
 

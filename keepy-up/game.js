@@ -101,6 +101,15 @@
     settleBody();
   }
   // He changes feet: the juggling boot goes back down and the other one comes up.
+  // The player's call: the other foot takes over. It rises from the grass to the
+  // finger, and the foot that was juggling goes back down.
+  // demo: the home-screen player deciding for himself.
+  function switchFeet(demo = false) {
+    if (!demo && !(G.screen === 'play' && G.run && !G.run.over)) return;
+    G.body.side = -G.body.side;
+    swapFeet();
+    if (!demo) sfx.click();
+  }
   function swapFeet() {
     const old = { x: G.foot.x, y: G.foot.y, z: G.foot.z || 0 };
     G.foot = { x: G.rest.x, y: G.rest.y, ang: 0, z: G.rest.z || 0 };
@@ -117,8 +126,7 @@
   }
   // Fits the player to the foot right now, with no hop.
   function settleBody() {
-    KU.followBody(G.body, G.foot, 0, world, G.target);
-    if (G.body.switched) swapFeet();
+    KU.followBody(G.body, G.foot, 0, world);
     G.body.bob = 0; G.body.spd = 0; G.body.vx = 0;
     KU.reachFoot(G.foot, G.body);
     G.foot.z = KU.zOf(G.foot.y);
@@ -143,7 +151,7 @@
   cv.addEventListener('pointerdown', e => {
     sfx.unlock();
     if (G.screen !== 'play' || !G.run || G.run.over) return;
-    if (G.pointer && G.pointer.id !== e.pointerId) return; // a second finger does nothing
+    if (G.pointer && G.pointer.id !== e.pointerId) { switchFeet(); e.preventDefault(); return; } // a second finger switches feet
     G.pointer = { id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
     if (!G.run.started) startBall();
@@ -169,6 +177,12 @@
   addEventListener('keydown', e => {
     if (e.key === 'Escape' || e.key === 'p') { if (G.screen === 'play' && G.run && !G.run.over) pause(); else if (G.screen === 'pause') resume(); return; }
     if (G.screen !== 'play' || !G.run) return;
+    if (e.key === ' ') {
+      if (e.target instanceof HTMLButtonElement) return; // a focused button clicks itself on Space
+      e.preventDefault();
+      if (!e.repeat) switchFeet();
+      return;
+    }
     if (e.key.startsWith('Arrow')) { G.keys[e.key] = true; if (!G.run.started) startBall(); e.preventDefault(); }
   });
   addEventListener('keyup', e => { delete G.keys[e.key]; });
@@ -190,7 +204,7 @@
     const hint = $('hint');
     hint.innerHTML = level
       ? `Level ${level.n}<small>${goalLabel(level)}. Hold and drag to move your foot</small>`
-      : 'Hold and drag to move your foot<small>Keep the ball off the ground</small>';
+      : 'Hold and drag to move your foot<small>Switch feet with the button or a second finger</small>';
     hint.classList.remove('off');
     show('play');
     updateHud();
@@ -317,7 +331,7 @@
   // ---------- update ----------
 
   function moveFoot(dt) {
-    let f = G.foot;
+    const f = G.foot;
     const t = G.target;
     G.prevFoot = { x: f.x, y: f.y, ang: f.ang };
     const kx = (G.keys.ArrowRight ? 1 : 0) - (G.keys.ArrowLeft ? 1 : 0), ky = (G.keys.ArrowDown ? 1 : 0) - (G.keys.ArrowUp ? 1 : 0);
@@ -329,11 +343,8 @@
     const vx = dt > 0 ? (f.x - G.prevFoot.x) / dt : 0;
     G.fvx += (vx - G.fvx) * Math.min(1, dt * 12);
     f.ang = KU.footTilt(G.fvx);
-    // He picks the foot on the ball's side and hops along when he has to.
-    KU.followBody(G.body, f, dt, world, t);
-    const switched = G.body.switched;
-    if (switched) swapFeet();
-    f = G.foot;
+    // He steps along when the foot goes past its reach.
+    KU.followBody(G.body, f, dt, world);
     KU.reachFoot(f, G.body);
     f.z += (KU.zOf(f.y) - f.z) * (1 - Math.exp(-dt * 12));
     placeRest(1 - Math.exp(-dt * 14));
@@ -386,6 +397,9 @@
     const land = KU.clamp(b.x + b.vx * tl, b.r, world.w - b.r);
     const want = land - KU.clamp((world.w / 2 - land) * 0.3, -16, 16);
     const coming = b.vy > 0 && b.y > base - 300;
+    // He changes feet himself when the ball is coming down on his other side.
+    const mid = G.body.x, s = G.body.side;
+    if (!coming && (s < 0 ? land > mid + 30 : land < mid - 30)) switchFeet(true);
     if (!coming) G.target.x += KU.clamp(want - G.target.x, -600 * dt, 600 * dt); // hold still as it drops
     G.target.y = base - (b.vy > 0 && b.y > base - 200 ? 70 : 0);
     clampFoot(G.target);
@@ -1328,6 +1342,10 @@
   on('soundBtn', () => { save.set.sound = !save.set.sound; persist(); renderHome(); });
   on('vibeBtn', () => { save.set.vibe = !save.set.vibe; persist(); renderHome(); buzz(30); });
   on('pauseBtn', pause);
+  // The switch button acts on press, so it can be timed like a touch; keyboard
+  // activation (Enter or Space on the focused button) arrives as a click.
+  $('footBtn').addEventListener('pointerdown', e => { e.preventDefault(); switchFeet(); });
+  $('footBtn').addEventListener('click', e => { if (e.detail === 0) switchFeet(); });
   on('resumeBtn', resume);
   on('restartBtn', () => newRun(G.run.kind, G.run.level));
   on('pauseHomeBtn', goHome);
@@ -1364,7 +1382,8 @@
   window.KUdebug = {
     get state() { return G; }, get world() { return world; }, get scale() { return scale; },
     start(kind, levelId) { if (kind === 'level') startLevel(levelId); else newRun('endless', null); },
-    home: goHome
+    home: goHome,
+    switchFeet
   };
 
   function boot(d) {

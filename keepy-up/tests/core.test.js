@@ -349,26 +349,31 @@ test('3D leg straightens toward an ankle out of reach', () => {
   assert.ok(Math.abs(d3(hip, leg.ankle) - (B.THIGH + B.SHIN)) < 1e-6);
 });
 
-test('he juggles with the foot on the side of the ball', () => {
+test('the same foot keeps juggling across his middle; he steps along', () => {
   const body = KU.newBody(300);
   assert.equal(body.side, -1, 'starts on his right foot (your left)');
-  KU.followBody(body, { x: 270, y: 850, ang: 0 }, 1 / 60, W, { x: 300 + B.HIP_W + 40, y: 850 });
-  assert.equal(body.side, 1, 'switched to the other foot');
-  assert.ok(body.switched);
-  assert.equal(body.x, 300, 'no hop needed');
+  const [, inner] = KU.footRange(300, -1), foot = { x: inner + 30, y: 850, ang: 0 };
+  KU.followBody(body, foot, 1 / 60, W);
+  KU.reachFoot(foot, body);
+  assert.equal(body.side, -1, 'still the same foot');
+  assert.ok(body.x >= 330, `stepped toward it: ${body.x}`);
+  assert.ok(Math.abs(foot.x - (inner + 30)) < 1e-6, 'the foot stays where it was put');
 });
 
-test('feet do not flicker around his middle', () => {
-  const body = KU.newBody(300, 1);
-  KU.followBody(body, { x: 300, y: 850, ang: 0 }, 1 / 60, W, { x: 300, y: 850 });
-  assert.equal(body.side, 1);
-  assert.equal(body.switched, false);
+test('he steps so a low foot still reaches the finger', () => {
+  // Low down the leg is nearly straight, so it reaches less far sideways than OUT.
+  const body = KU.newBody(300), x = 300 - B.HIP_W - 80, y = 853;
+  const foot = { x, y, ang: 0, z: KU.zOf(y) };
+  KU.followBody(body, foot, 1 / 60, W);
+  KU.reachFoot(foot, body);
+  assert.ok(Math.abs(foot.x - x) < 1e-6 && Math.abs(foot.y - y) < 1e-6, `foot moved to ${foot.x}, ${foot.y}`);
+  assert.ok(body.x < 300, 'stepped toward it');
 });
 
 test('he hops after a foot that goes past his reach', () => {
   const body = KU.newBody(300);
   const foot = { x: 120, y: 850, ang: 0 };
-  KU.followBody(body, foot, 1 / 60, W, foot);
+  KU.followBody(body, foot, 1 / 60, W);
   const hip = KU.hipOf(body, body.side);
   assert.ok(foot.x >= hip.x - B.OUT - 1e-6, 'foot within reach');
   assert.ok(body.vx < 0, 'hopped left');
@@ -404,15 +409,6 @@ test('a raised thigh never points above level, and the knee stays over the foot'
     assert.ok(k.y <= last + 1e-6, `foot ${y}: knee rises with the foot`);
     last = k.y;
   }
-});
-
-test('he does not shuffle while the foot reaches across his middle', () => {
-  const body = KU.newBody(300);
-  const [, inner] = KU.footRange(300, -1);
-  const foot = { x: inner + B.SWITCH / 2, y: 850, ang: 0 }; // past its reach, not yet a switch
-  KU.followBody(body, foot, 1 / 60, W, foot);
-  assert.equal(body.side, -1);
-  assert.equal(body.x, 300);
 });
 
 test('a glancing touch spins the ball and slows its slide', () => {

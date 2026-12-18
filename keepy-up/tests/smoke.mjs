@@ -13,6 +13,7 @@ let failed = 0;
 const ok = m => console.log('ok -', m);
 const fail = m => { console.log('not ok -', m); failed++; };
 const check = (cond, m) => (cond ? ok(m) : fail(m));
+const KU_REACH = 145; // a foot's reach across, OUT + IN
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -53,21 +54,25 @@ try {
   check(touches >= 1, `mouse drag juggles the ball (${touches} touches)`);
   await page.screenshot({ path: path.join(out, 'play.png') });
 
-  // A second finger must not move the foot.
+  // A second finger changes feet and leaves the first finger's foot where it was.
   const mt = await page.evaluate(() => {
     KUdebug.start('endless');
     const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), g = KUdebug.state;
     const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true, isPrimary: id === 11 }));
     const start = { x: g.target.x, y: g.target.y };
     ev('pointerdown', 11, 100, 600); ev('pointermove', 11, 140, 600);
-    const before = { x: g.target.x, y: g.target.y };
+    const before = { x: g.target.x, y: g.target.y }, side0 = g.body.side;
     ev('pointerdown', 12, 300, 300); ev('pointermove', 12, 200, 250); ev('pointermove', 12, 50, 200);
-    const after = { x: g.target.x, y: g.target.y };
-    ev('pointerup', 12, 50, 200); ev('pointerup', 11, 140, 600);
-    return { start, before, after };
+    const after = { x: g.target.x, y: g.target.y }, side1 = g.body.side;
+    ev('pointerup', 12, 50, 200);
+    ev('pointermove', 11, 160, 600);
+    const still = g.target.x > after.x + 1;
+    ev('pointerup', 11, 160, 600);
+    return { start, before, after, side0, side1, still };
   });
   check(mt.before.x > mt.start.x + 1, 'first finger moves the foot');
-  check(mt.after.x === mt.before.x && mt.after.y === mt.before.y, 'second finger is ignored');
+  check(mt.side1 === -mt.side0 && mt.after.x === mt.before.x && mt.after.y === mt.before.y, 'a second finger changes feet and leaves the foot where it was');
+  check(mt.still, 'the first finger keeps the foot after a second finger taps');
 
   // A finger lifted off the field (missed by the field itself) must not lock the controls.
   const unlocked = await page.evaluate(() => {
@@ -82,7 +87,7 @@ try {
   });
   check(unlocked, 'a finger lifted off the field does not lock the foot');
 
-  // He juggles with the foot on the ball's side, and hops when the foot goes further.
+  // Feet change only when asked: dragging across him keeps the foot; far out, he hops.
   const feet = await page.evaluate(async () => {
     KUdebug.start('endless');
     const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), g = KUdebug.state;
@@ -91,16 +96,42 @@ try {
     g.ball.g = 0; // keep the ball up so the run is still live for the next checks
     const side0 = g.body.side, x0 = g.body.x;
     ev('pointerdown', 150, 720);
-    for (let x = 150; x <= 240; x += 10) { ev('pointermove', x, 720); await wait(25); }
+    for (let x = 150; x <= 300; x += 10) { ev('pointermove', x, 720); await wait(25); }
     await wait(250);
     const side1 = g.body.side, x1 = g.body.x;
-    for (let x = 240; x >= 0; x -= 15) { ev('pointermove', x, 720); await wait(25); }
+    for (let x = 300; x >= 0; x -= 15) { ev('pointermove', x, 720); await wait(25); }
     await wait(400);
     ev('pointerup', 0, 720);
-    return { side0, side1, side2: g.body.side, x0, x1, stayed: Math.abs(x1 - x0) < 1, hopped: g.body.x < x0 - 40 };
+    return { side0, side1, side2: g.body.side, x0, x1, hopped: g.body.x < x0 - 40 };
   });
-  check(feet.side0 === -1 && feet.side1 === 1 && feet.stayed, 'moving the foot across his middle changes feet without a hop' + (feet.side1 === 1 && feet.stayed ? '' : ' ' + JSON.stringify(feet)));
-  check(feet.side2 === -1 && feet.hopped, 'moving it far to one side makes him hop that way');
+  check(feet.side0 === -1 && feet.side1 === -1 && feet.side2 === -1, 'dragging across his middle keeps the same foot ' + JSON.stringify(feet));
+  check(feet.hopped, 'moving it far to one side makes him hop that way');
+
+  // The switch button, the space bar and nothing else change feet.
+  await page.evaluate(() => KUdebug.start('endless'));
+  await page.waitForTimeout(150);
+  const sw = async act => {
+    const s0 = await page.evaluate(() => [KUdebug.state.body.side, KUdebug.state.body.x]);
+    await act();
+    await page.waitForTimeout(120);
+    const s1 = await page.evaluate(() => { const g = KUdebug.state; return [g.body.side, g.body.x, g.run.started, Math.abs(g.foot.x - g.target.x)]; });
+    return { flipped: s1[0] === -s0[0], moved: Math.abs(s1[1] - s0[1]), started: s1[2], offFinger: s1[3] };
+  };
+  const btn = await sw(() => page.click('#footBtn'));
+  check(btn.flipped && btn.offFinger < 2, 'the switch button changes feet and the new foot comes to the finger ' + JSON.stringify(btn));
+  check(btn.started === false, 'switching before the ball is released keeps it waiting');
+  await page.focus('#footBtn');
+  const key = await sw(() => page.keyboard.press('Space'));
+  check(key.flipped, 'space changes feet once, even with the button focused ' + JSON.stringify(key));
+  await page.evaluate(() => document.activeElement.blur());
+  const key2 = await sw(() => page.keyboard.press('Space'));
+  check(key2.flipped, 'space changes feet ' + JSON.stringify(key2));
+  const rapid = await sw(async () => { for (let i = 0; i < 5; i++) await page.click('#footBtn'); });
+  check(rapid.flipped && rapid.moved <= KU_REACH, 'five quick presses alternate feet without a jump ' + JSON.stringify(rapid));
+  await page.evaluate(() => { KUdebug.state.run.started = true; document.getElementById('pauseBtn').click(); });
+  const whilePaused = await sw(() => page.keyboard.press('Space'));
+  check(!whilePaused.flipped, 'switching is ignored while paused');
+  await page.evaluate(() => KUdebug.home());
 
   // The ball travels in front of him, so only the kicking foot meets it: not his
   // raised knee above that foot, and not his head under the waiting ball.
