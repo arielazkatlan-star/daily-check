@@ -152,3 +152,33 @@ front of you"), the game a little harder, and better physics.
   and the knee has no outline.
 - He no longer shuffles while the foot reaches across his middle before switching feet.
 - The home-screen demo misjudged where the ball would land (wrong sign in the fall time).
+
+## v5: a realistic ball, and feet switch when you ask (2026-12-18)
+
+**Why:** the user wants the ball physics to feel more realistic, and found the automatic foot switching
+weird: "i want the leg to switch only if i press it or smth". Approved as proposed ("do it").
+
+**Ball (real physics, no hidden helpers)**
+- Gravity at the real value for his size: he is about 614 units tall (1.8 m), so 9.81 m/s² is about 3350 units/s² (was 2750).
+- No guaranteed pop: a soft touch gives a soft bounce; only restitution and the boot's speed decide the kick.
+- No fixed sideways push from where the ball lands on the boot. The top of the boot is rounded like an
+  instep instead, so a ball landing near the toe or heel glances off that way by itself.
+- Speed caps raised to real kicking speeds, so a faster swipe kicks harder.
+- Air drag and Magnus curve keep their real-football values.
+- The ball squashes a little at each touch and its spin is easier to see.
+- Screen edges still bounce the ball back, more softly, so it can't leave the screen.
+- Accepted: this makes the game harder.
+
+**Switching feet**
+- Feet change only on request: a round switch button in the bottom corner, a tap with a second finger
+  anywhere while the first drags, or the space bar on a computer.
+- Otherwise the same foot keeps juggling wherever you drag it; he steps sideways to follow, even across his body.
+- On a switch, the other foot rises from the grass to the finger, and the old one goes back down.
+- Only the home-screen demo switches by itself (when the ball comes down on his other side).
+
+**Approaches considered**
+- Switching: (a) button + second-finger tap + space bar, picked: a deliberate press, works one-handed on a
+  phone and on a computer; (b) tap on the resting foot: hard to hit while juggling; (c) keep automatic with a
+  wider margin: still switches when you don't mean it, which is the complaint.
+- Physics: (a) real-world constants and remove the assists, picked: it is what "realistic" means;
+  (b) retune the current assists: keeps the parts that feel fake.
