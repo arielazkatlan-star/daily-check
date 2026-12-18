@@ -479,6 +479,13 @@ test('a kick gives the ball backspin you can see', () => {
   assert.ok(b.rollAng > 0, `rollAng ${b.rollAng}`);
 });
 
+test('a touch reports how hard the ball met the boot', () => {
+  const b = KU.makeBall('classic', 300, 800 - KU.C.FOOT_R - r0() + 2);
+  b.vy = 1200;
+  const hit = KU.collideFoot(b, { x: 300, y: 800, vx: 0, vy: -400, ang: 0 });
+  assert.ok(Math.abs(hit.speed - 1600) < 1e-6, `speed ${hit.speed}`);
+});
+
 test('screen edges bounce the ball back softly', () => {
   const b = KU.makeBall('classic', W.w + 10, 500);
   b.vx = 1000; b.vy = 0;

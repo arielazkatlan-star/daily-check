@@ -194,7 +194,7 @@
     placePlayer(world.w / 2);
     G.ball = KU.makeBall(save.eq.ball, G.foot.x, BALL_WAIT);
     G.fvx = 0; G.pointer = null; G.keys = {};
-    G.tracker.reset(); G.popups = []; G.parts = []; G.lastTouch = -1;
+    G.tracker.reset(); G.popups = []; G.parts = []; G.lastTouch = -1; G.squash = null;
     G.run = {
       kind, level, started: false, over: false, win: false, overT: 0,
       score: 0, touches: 0, tricks: 0, atw: 0, sky: 0, goalCount: 0, coins: 0, stars: 0, newBest: false,
@@ -203,8 +203,8 @@
     };
     const hint = $('hint');
     hint.innerHTML = level
-      ? `Level ${level.n}<small>${goalLabel(level)}. Hold and drag to move your foot</small>`
-      : 'Hold and drag to move your foot<small>Switch feet with the button or a second finger</small>';
+      ? `Level ${level.n}<small>${goalLabel(level)}. Drag to move your foot</small>`
+      : 'Drag to move your foot<small>Switch feet with the button or a second finger</small>';
     hint.classList.remove('off');
     show('play');
     updateHud();
@@ -344,15 +344,27 @@
     G.fvx += (vx - G.fvx) * Math.min(1, dt * 12);
     f.ang = KU.footTilt(G.fvx);
     // He steps along when the foot goes past its reach.
+    // How far forward the boot is follows its height exactly (the height is already
+    // smoothed): a lagging depth made the leg look too short to come back down.
+    f.z = KU.zOf(f.y);
     KU.followBody(G.body, f, dt, world);
     KU.reachFoot(f, G.body);
-    f.z += (KU.zOf(f.y) - f.z) * (1 - Math.exp(-dt * 12));
+    f.z = KU.zOf(f.y);
     placeRest(1 - Math.exp(-dt * 14));
     G.pose = KU.pose(G.body, f, G.rest);
   }
 
+  // The hardest touch this frame squashes the ball (drawn for 90 ms).
+  function squashFrom(hits) {
+    if (G.squash) G.squash.t += G.frameDt || 0;
+    if (!hits.length) return;
+    const h = hits.reduce((m, x) => (x.speed > m.speed ? x : m));
+    G.squash = { t: 0, nx: h.nx, ny: h.ny, amt: Math.min(0.18, h.speed / 16000) };
+  }
+
   function update(dt) {
     G.time += dt;
+    G.frameDt = dt;
     if (G.screen === 'pause') return;
     tickFx(dt);
     const r = G.run;
@@ -370,6 +382,7 @@
       return;
     }
     const res = KU.stepFrame(b, G.prevFoot, G.foot, dt, world, eachSub);
+    squashFrom(res.hits);
     if (!r.over) {
       G.tracker.sample(G.foot, b);
       for (const h of res.hits) {
@@ -389,22 +402,28 @@
 
   // The home screen juggles by itself.
   function demoUpdate(dt) {
-    const b = G.ball, base = 850, g = KU.C.G * b.g;
+    const b = G.ball, base = 850, g = KU.C.G * b.g, contact = KU.C.FOOT_R + b.r;
     // Read where the ball will come down to foot height and move the foot there
     // calmly, a little off centre so the kick nudges the ball back toward the middle.
-    const fall = Math.max(0, base - KU.C.FOOT_R - b.r - b.y);
+    const fall = Math.max(0, base - contact - b.y);
     const tl = (-b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * g * fall))) / g; // time to fall that far
     const land = KU.clamp(b.x + b.vx * tl, b.r, world.w - b.r);
     const want = land - KU.clamp((world.w / 2 - land) * 0.3, -16, 16);
     const coming = b.vy > 0 && b.y > base - 300;
     // He changes feet himself when the ball is coming down on his other side.
     const mid = G.body.x, s = G.body.side;
-    if (!coming && (s < 0 ? land > mid + 30 : land < mid - 30)) switchFeet(true);
+    if (!coming && (s < 0 ? land > mid + 45 : land < mid - 45)) switchFeet(true);
     if (!coming) G.target.x += KU.clamp(want - G.target.x, -600 * dt, 600 * dt); // hold still as it drops
-    G.target.y = base - (b.vy > 0 && b.y > base - 200 ? 70 : 0);
+    // Kick like a juggler: just before contact, lift the boot at the speed that sends
+    // the ball back up to about 420 above the boot (ball out = e·in + (1 + e)·boot).
+    const vIn = Math.sqrt(b.vy * b.vy + 2 * g * Math.max(0, G.foot.y - contact - b.y));
+    const e = Math.min(0.95, KU.C.E * b.bounce), vOut = Math.sqrt(2 * g * 420);
+    const lift = KU.clamp((vOut - e * vIn) / (1 + e), 150, 1200);
+    const soon = b.vy > 0 && G.foot.y - contact - b.y < vIn * 0.09;
+    G.target.y = soon ? G.target.y - lift * dt : Math.min(base, G.target.y + 500 * dt);
     clampFoot(G.target);
     moveFoot(dt);
-    KU.stepFrame(b, G.prevFoot, G.foot, dt, world, null);
+    squashFrom(KU.stepFrame(b, G.prevFoot, G.foot, dt, world, null).hits);
     G.tracker.reset();
     if (b.y + b.r >= world.ground - 1 || b.y < -400) resetDemo();
   }
@@ -747,8 +766,9 @@
     };
   }
 
-  function drawBall(g, look, x, y, r, ang) {
-    const M = matMul(rotAxis(SPIN_AXIS, -ang), BASE_ROT);
+  // roll: backspin about the across axis; its front turns up as the ball rises.
+  function drawBall(g, look, x, y, r, ang, roll = 0) {
+    const M = matMul(rotAxis([1, 0, 0], -roll), matMul(rotAxis(SPIN_AXIS, -ang), BASE_ROT));
     g.save(); g.translate(x, y);
     if (look.style === 'glow') glow(g, 0, 0, r * 2.3, look.patch, 0.35);
     if (look.style === 'lava') glow(g, 0, 0, r * 1.9, '#ff6a00', 0.3);
@@ -1147,7 +1167,12 @@
       for (const [k, a] of [[0.012, 0.08], [0.006, 0.14]]) { g.globalAlpha = a; dot(g, b.x - b.vx * k, b.y - b.vy * k, b.r, look.base); }
       g.globalAlpha = 1;
     }
-    drawBall(g, look, b.x, b.y, b.r, b.ang);
+    // A touch squashes the ball against the boot for a moment.
+    const q = G.squash, a = q ? q.amt * Math.max(0, 1 - q.t / 0.09) : 0;
+    g.save();
+    if (a > 0) { const th = Math.atan2(q.ny, q.nx); g.translate(b.x, b.y); g.rotate(th); g.scale(1 - a, 1 + a * 0.5); g.rotate(-th); g.translate(-b.x, -b.y); }
+    drawBall(g, look, b.x, b.y, b.r, b.ang, b.rollAng);
+    g.restore();
 
     for (const p of G.parts) {
       g.globalAlpha = Math.max(0, 1 - p.t / p.life);

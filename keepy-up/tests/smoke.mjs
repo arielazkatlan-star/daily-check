@@ -14,6 +14,7 @@ const ok = m => console.log('ok -', m);
 const fail = m => { console.log('not ok -', m); failed++; };
 const check = (cond, m) => (cond ? ok(m) : fail(m));
 const KU_REACH = 145; // a foot's reach across, OUT + IN
+const KU_TOP = 745, KU_LOW = 890; // the juggling boot's highest and lowest
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -106,6 +107,18 @@ try {
   });
   check(feet.side0 === -1 && feet.side1 === -1 && feet.side2 === -1, 'dragging across his middle keeps the same foot ' + JSON.stringify(feet));
   check(feet.hopped, 'moving it far to one side makes him hop that way');
+
+  // After a high kick the foot comes back down when you move it down.
+  const down = await page.evaluate(async () => {
+    KUdebug.start('endless');
+    const g = KUdebug.state, wait = ms => new Promise(res => setTimeout(res, ms));
+    g.run.started = true; g.ball.g = 0; g.ball.x = 30; g.ball.y = 100;
+    g.target.y = KU.BODY.TOP; await wait(500);
+    const top = g.foot.y;
+    g.target.y = KU.BODY.LOW; await wait(600);
+    return { top: Math.round(top), low: Math.round(g.foot.y) };
+  });
+  check(down.top < KU_TOP + 10 && down.low > KU_LOW - 5, 'after a high kick the foot comes back down ' + JSON.stringify(down));
 
   // The switch button, the space bar and nothing else change feet.
   await page.evaluate(() => KUdebug.start('endless'));

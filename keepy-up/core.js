@@ -127,7 +127,7 @@
     if (ny < -0.5) ball.roll = (0.2 * Math.abs(ball.vy - vy0)) / ball.r;
     if (ball.vy < -C.MAX_UP) ball.vy = -C.MAX_UP;
     ball.vx = clamp(ball.vx, -C.MAX_SIDE, C.MAX_SIDE);
-    return { nx, ny, u, counts: ny < -0.2 && -vn > C.TOUCH_MIN, cx, cy, part: 'foot' };
+    return { nx, ny, u, speed: -vn, counts: ny < -0.2 && -vn > C.TOUCH_MIN, cx, cy, part: 'foot' };
   }
 
   // Ball against the shoe.
